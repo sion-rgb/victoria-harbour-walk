@@ -1,0 +1,13 @@
+{
+  "name": "victoria-harbour",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node verify.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.1",
+    "playwright": "^1.61.1",
+    "three": "^0.180.0"
+  }
+}

@@ -1,0 +1,218 @@
+import * as T from 'three';
+import {common} from './atmosphere.js';
+import {compact} from './kit.js';
+
+// Native Hong Kong 1980 Grid. x is north minus 817000, z is east minus 835000.
+// One unit is one metre. The origin for vertical coordinates is the simulated waterline.
+const shader=common+`
+uniform sampler2D atlas,stonePhoto,pavingPhoto;
+uniform float vegetation,terrain,infrastructure;
+varying vec2 surfaceUV;
+varying vec3 wp;
+uniform sampler2D sunMap;
+uniform mat4 sunMatrix;
+uniform float texel;
+ float shadeAt(vec3 n){
+  vec3 q=(sunMatrix*vec4(wp+.031*n,1.)).xyz*.5+.5;
+  float margin=smoothstep(.008,.119,min(.5-abs(q.x-.5),.5-abs(q.y-.5)));
+  if(margin<=.005||q.z>1.||q.z<0.)return 0.;
+  float occlusion=0.;
+  float bias=.000116+.00032*(1.-abs(dot(n,normalize(vec3(-66.,130.,58.)))));
+  for(int i=-1;i<=1;++i)for(int j=-1;j<=1;++j){
+    vec2 uv=q.xy+vec2(float(i),float(j))*texel;
+    occlusion+=step(textureLod(sunMap,uv,0.).x+bias,q.z);
+  }
+  return occlusion*(1./9.)*margin;
+ }
+void main(){
+ if(terrain>.5&&wp.y<.97)discard;
+ vec4 surf=texture2D(atlas,surfaceUV);
+ if(surf.a<.46)discard;
+ vec3 v=cameraPosition-wp;
+ float dist=length(v);
+ vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));
+ vec3 rgb=surf.rgb;
+ float bright=dot(rgb,vec3(.25,.59,.16));
+ vec3 sun=normalize(vec3(-66.,130.,58.));
+ float s=max(0.,dot(sun,n));
+ vec3 air=period(vec3(.779,.776,.871),vec3(.901,.952,1.048),vec3(.406,.481,.687));
+ vec3 lamp=period(vec3(.42,.236,.12),vec3(.212,.168,.129),vec3(.082,.055,.029));
+ float shade=dist<82.?shadeAt(n):0.;
+ vec3 c=mix(vec3(bright),rgb,1.04)*(air+lamp*s);
+ // Break up satellite colour on pavement and add the small joints and aggregate lost at map scale.
+ if(terrain>.5&&n.y>.80&&wp.y>1.82&&dist<48.){
+  vec2 uv=wp.xz*mat2(.997,.078,-.078,.997);
+  bool terminal=wp.z<492. && wp.x>164.;
+  if(terminal)uv=wp.xz*mat2(.772,-.635,.635,.772);
+  vec2 tiles=uv*vec2(2.,1.33);
+  tiles.y+=.5*mod(floor(tiles.x),2.);
+  vec2 seam=abs(fract(tiles)-.5)/max(vec2(.002),fwidth(tiles));
+  float joint=1.-smoothstep(.051,1.12,min(seam.x,seam.y));
+  vec3 pebble=texture2D(pavingPhoto,uv*.208).rgb;
+  vec3 base=(terminal?vec3(.79,.795,.775):vec3(.875,.812,.758))*(.69+.45*pebble+.08*hash21(floor(tiles)));
+  float amount=(1.-smoothstep(11.,46.,dist))*smoothstep(.11,.46,bright)*.745;
+  c=mix(c,base*(air+lamp)*(.83+.197*bright-.255*joint),amount);
+ }
+ float ground=max(terrain,infrastructure)*smoothstep(.72,.92,n.y);
+ if(ground>.01){
+    float grain=texture2D(stonePhoto,wp.xz*.226).r;
+    c*=1.+(grain-.47)*.41*ground;
+    if(infrastructure>.5 && wp.y<7.707 && wp.y>7.64 && wp.z<644. && wp.x<175.){
+     vec2 grid=wp.xz*mat2(.996,.084,-.084,.996)*1.5;
+     vec2 line=abs(fract(grid)-.5)/max(vec2(.001),fwidth(grid));
+     float join=1.-smoothstep(.1,1.15,min(line.x,line.y));
+     vec3 finish=vec3(.625,.605,.585)*(.93+.28*(grain-.5)+.047*hash21(floor(grid)));
+     c=mix(c,finish*(air+lamp)*(.991-.211*join),.62*(1.-smoothstep(9.,42.,dist)));
+    }
+ }
+ c*=1.-shade*vec3(.342,.311,.23)*(.38+.62*day);
+ float contrast=1.-.24*(1.-smoothstep(.031,.51,bright));
+ c=mix(c,vec3(1.),(1.-contrast)*.161);
+ float nightGlow=1.-day;
+ if(terrain<.5&&vegetation<.5){
+  // Reflected sky on glazing, shallow wash on lower walls and window lights after dusk.
+  float pane=(1.-smoothstep(.16,.38,bright))*(1.-abs(n.y));
+  float dusk=1.-day;
+  vec2 pt=vec2(abs(n.x)>abs(n.z)?wp.z:wp.x,wp.y);
+  float block=hash21(floor(pt/vec2(4.2,3.28)));
+  float strip=.86+.14*cos(wp.y*2.);
+  c+=pane*vec3(.021,.04,.056)*day;
+  c+=dusk*(.39+.77*night)*pane*smoothstep(.491,.968,block)*vec3(.67,.473,.23)*strip;
+  c+=dusk*(.6+.27*pow(.5+.5*cos(pt.x*.49),2.))*vec3(.31,.204,.093)*exp(-.053*max(0.,wp.y-6.))*bright;
+ }
+ c*=1.-.32*(1.-smoothstep(.78,3.8,wp.y));
+ c+=.011*(hash21(gl_FragCoord.xy)-.5);
+ vec3 fog=period(vec3(.545,.521,.589),vec3(.77,.83,.879),vec3(.132,.174,.269));
+ c=mix(c,fog,1.-exp(-max(dist-14.,0.)*.000755));
+ gl_FragColor=vec4(c,1.);
+}`;
+async function surface(bytes,rep,w,h,quality){
+ const blob=new Blob([bytes],{type:'image/webp'});
+ const settings={imageOrientation:'none',premultiplyAlpha:'none',colorSpaceConversion:'none'};
+ if(quality<1&&w>580){
+   settings.resizeWidth=Math.round(w*quality);settings.resizeHeight=Math.round(h*quality);
+   settings.resizeQuality='high';
+ }
+ const data=await createImageBitmap(blob,settings);
+ const t=new T.Texture(data);t.flipY=false;t.anisotropy=compact?2:4;
+ if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;
+ t.needsUpdate=true;
+ return t;
+}
+async function decode(bytes){
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+ return new Response(stream).arrayBuffer();
+}
+function read(bytes,meta,count,width,repeat){
+ const {lo,scale}=meta;
+ const ids=width===2?new Uint16Array(bytes,0,count):new Uint32Array(bytes,0,count);
+ const data=new Uint16Array(bytes,count*width),n=data.length/5,verts=new Float32Array(n*3),uv=new Float32Array(n*2);
+ for(let i=0;i<n;i++){
+  const a=i*5;
+  verts[3*i]=lo[1]+data[a+1]*scale[1];verts[3*i+1]=lo[2]+data[a+2]*scale[2];verts[3*i+2]=lo[0]+data[a]*scale[0];
+  uv[2*i]=repeat?(data[a+3]-32768)/128:data[a+3]/65535;
+  uv[2*i+1]=repeat?(data[a+4]-32768)/128:data[a+4]/65535;
+ }
+ const geo=new T.BufferGeometry();geo.setIndex(new T.BufferAttribute(ids,1));
+ geo.setAttribute('position',new T.BufferAttribute(verts,3));geo.setAttribute('uv',new T.BufferAttribute(uv,2));
+ geo.computeBoundingSphere();return geo;
+}
+// The road and street furniture layers cover a whole 750 x 600 metre map sheet.
+// Split their indices into local cells while sharing the texture and vertex buffers.
+function subdivide(geo,limited){
+ const a=geo.attributes.position,ids=geo.index.array;
+ if(!limited||ids.length<18000)return [geo];
+ const cells=new Map();
+ const q=new T.Vector3();
+ for(let i=0;i<ids.length;i+=3){
+   const u=ids[i],v=ids[i+1],w=ids[i+2];
+   const key=Math.floor((a.getX(u)+a.getX(v)+a.getX(w))/210)*1000+Math.floor((a.getZ(u)+a.getZ(v)+a.getZ(w))/210);
+   let cell=cells.get(key);
+   if(!cell){cell={idx:[],box:new T.Box3()};cells.set(key,cell)}
+   cell.idx.push(u,v,w);
+   for(let k=i;k<i+3;k++)cell.box.expandByPoint(q.fromBufferAttribute(a,ids[k]));
+ }
+ return Array.from(cells.values(),({idx,box})=>{
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',a);g.setAttribute('uv',geo.attributes.uv);g.setIndex(idx);
+   g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new T.Sphere());return g;
+ });
+}
+// Keep small atlases for the full route. Only the nearest buildings need the larger
+// images. Decode a bounded number at a time and release them after walking away.
+let jobs=0;
+function detail(model,near){
+ const {layers}=model;
+ model.near=near;
+ for(const layer of layers){
+   const {m,low,full,pending,decodeHigh}=layer;
+   if(!near){
+     if(full){m.uniforms.atlas.value=low;full.dispose();full.image.close();layer.full=null}
+     continue;
+   }
+   if(full||pending||jobs>=3||layer.failed)continue;
+   jobs++;layer.pending=true;
+   decodeHigh().then(t=>{
+     if(model.near){layer.full=t;m.uniforms.atlas.value=t}
+     else{t.dispose();t.image.close()}
+   }).catch(()=>{layer.failed=true}).finally(()=>{jobs--;layer.pending=false});
+ }
+}
+export function cull(models,camera){
+ const p=camera.position;
+ for(const model of models){
+   const {group,box,limit}=model;
+   const distance=box.distanceToPoint(p);
+   group.visible=distance<(limit||680);
+   if(model.layers.length)detail(model,distance<(model.near?155:123));
+   if(!limit||!group.visible)continue;
+   for(const mesh of group.children){
+     const sphere=mesh.geometry.boundingSphere;
+     mesh.visible=p.distanceToSquared(sphere.center)<(limit+sphere.radius)**2;
+   }
+ }
+}
+export async function survey(scene,skyline,uniforms,progress){
+ const entries=Array.from(document.querySelectorAll('script.hk-model'));
+ let active=0,loaded=0;
+ const groups=[];
+ async function load(block){
+   let raw=block.textContent.trim();let bytes;
+   if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(raw);
+   else{const s=atob(raw);bytes=new Uint8Array(s.length);for(let i=0;i<s.length;i++)bytes[i]=s.charCodeAt(i)}
+   block.remove();
+   const size=new DataView(bytes.buffer).getUint32(0,true);
+   const meta=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+size)));
+   const group=new T.Group();group.name=meta.tile+' / '+meta.id;
+   const type=meta.id[0], pier=meta.id.startsWith('B35419');
+   const reflect=pier||/^B(35426|35457|35464|35515|35606|35763|35976|36052|36056)/.test(meta.id);
+   const layers=[];
+   const quality=compact?(pier?.73:.51):1;
+   const limit=/^I(35250|36000)/.test(meta.id)?179:type==='G'?164:type==='V'?126:0;
+   const box=new T.Box3(new T.Vector3(meta.lo[1],meta.lo[2],meta.lo[0]),new T.Vector3(meta.hi[1],meta.hi[2],meta.hi[0]));
+   let pointer=4+size;
+   for(const [b,p,n,bytesPerIndex,rep,w,h] of meta.headers){
+      const pictured=bytes.subarray(pointer+b,pointer+b+p);
+      const adaptive=type==='B'&&w>640;
+      const low=adaptive?(compact?.218:.321):type==='I'&&limit?(compact?.38:.61):type==='T'?(compact?.47:.86):quality;
+      const [arr,tex]=await Promise.all([decode(bytes.subarray(pointer,pointer+b)),surface(pictured,rep,w,h,low)]);
+      pointer+=b+p;
+      const geo=read(arr,meta,n,bytesPerIndex,rep);
+      const m=new T.ShaderMaterial({
+       uniforms:{clock:uniforms.clock,day:uniforms.day,night:uniforms.night,noiseMap:uniforms.noiseMap,stonePhoto:uniforms.stonePhoto,pavingPhoto:uniforms.pavingPhoto,
+          sunMatrix:uniforms.sunMatrix,sunMap:uniforms.sunMap,texel:uniforms.texel,atlas:{value:tex},terrain:{value:type==='T'||type==='G'?1:0},vegetation:{value:type==='V'?1:0},infrastructure:{value:type==='I'?1:0}},
+       side:T.DoubleSide,
+       vertexShader:`varying vec2 surfaceUV;varying vec3 wp;
+       void main(){surfaceUV=uv;wp=position;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+       fragmentShader:shader
+      });
+      if(adaptive)layers.push({m,low:tex,decodeHigh:()=>surface(pictured,rep,w,h,quality)});
+      for(const cell of subdivide(geo,limit)){const mesh=new T.Mesh(cell,m);mesh.name=meta.id;group.add(mesh);}
+   }
+   (reflect?skyline:scene).add(group);groups.push({group,meta,reflect,box,limit,layers,near:false});progress(++loaded,entries.length);
+ }
+ async function worker(){while(active<entries.length)await load(entries[active++])}
+ await Promise.all(Array.from({length:compact?3:5},worker));
+ return groups;
+}
+

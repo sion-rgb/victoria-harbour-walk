@@ -1,0 +1,250 @@
+import * as T from 'three';
+import {survey,cull} from './survey.js';
+import {point,trip,length,framingAt} from './route.js';
+import {texture} from './kit.js';
+import {makeWater,makeSky,panoramas} from './atmosphere.js';
+import {worldMaterial,surfaces} from './shading.js';
+
+import {sunShadows} from './sun.js';
+import {quayside} from './quayside.js';
+import {avenue} from './avenue.js';
+import {traffic} from './boats.js';
+import {leafTexture} from './quay.js';
+
+const $=id=>document.getElementById(id), canvas=$('world'),clamp=T.MathUtils.clamp;
+const modeButtons=[...document.querySelectorAll('[data-mode]')];
+const metres=p=>p;
+const framing=()=>framingAt(s,camera.aspect);
+const views={0:['YbAlb5JxVBGJ49JHeiXsRA',231.2,7.7],1:['YbAlb5JxVBGJ49JHeiXsRA',288.35,9],2:['YbAlb5JxVBGJ49JHeiXsRA',250.44,8.9],4:['YbAlb5JxVBGJ49JHeiXsRA',217,13],5:['v0zPDrU7pSVq7ycguxMN6w',332.55,22.81],6:['03kX44eqEJmsRsLc-VnegA',14.11,15.5],7:['03kX44eqEJmsRsLc-VnegA',315.29,25.52],8:['PmEV5-A_oaTdT_o6c-CQAw',273.71,-2.38],11:['i8LesrxlA4XmzksdB4cTwA',16.08,7.02],12:['oWFu9lcmqgsQ8FDOqps0nA',332.7,3.47],13:['oWFu9lcmqgsQ8FDOqps0nA',283,-4]};
+let guided=true;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const scene=new T.Scene(),skyline=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.053,8000);
+scene.add(skyline);
+const uniforms={day:{value:1},night:{value:0},clock:{value:0},noiseMap:{value:texture()},leaves:{value:leafTexture()}};
+let s=trip[13][2],mode=0,auto=false,time=0,manual=0,pace=0,look=0,pitch=0,targetLook=0,targetPitch=0;
+let chap=-1,drag=null,walkButton=null,keys=new Set(),seek=0,prev=0,prevView='',last=0,tick=0;
+const play=$('go'),dialog=$('help'),stops=$('stops'),spot=$('location'),range=$('seek');
+
+function icon(el,id){el.querySelector('use').setAttribute('href','#'+id)}
+function label(el,t){el.setAttribute('aria-label',t);el.title=t}
+function start(){ $('hint').style.opacity='0' }
+function toggleStops(val){
+  stops.hidden=!val;document.body.classList.toggle('picking',val);
+  if(val&&stops.children[chap])stops.children[chap].scrollIntoView({block:'nearest'});
+  spot.setAttribute('aria-expanded',String(val));
+}
+function playState(state){
+ auto=state&&s<length;
+ const end=s>=length;
+ const name=end?'重新漫步':auto?'暫停漫步':'自動漫步';
+ if($('verb').textContent!==name){
+  $('verb').textContent=name;
+  icon(play,end?'replay':auto?'pause':'play');play.setAttribute('aria-label',name);
+ }
+}
+function updateRoute(){
+ const local=trip.reduce((best,pt,i)=>Math.abs(pt[2]-s)<Math.abs(trip[best][2]-s)?i:best,0);
+ if(chap!==local){
+   for(const button of document.querySelectorAll('[data-place]'))button.setAttribute('aria-current',String(+button.dataset.place===local));
+   chap=local;$('name').textContent=trip[chap][0];$('district').textContent=trip[chap][1];
+   $('mapLink').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(chap===0?'香港尖東海旁 尖沙咀四號碼頭':'香港 尖沙咀 '+trip[chap===14?13:chap][0]);
+   let sv=views[chap];
+   if(sv)$('mapLink').href='https://www.google.com/maps/@?api=1&map_action=pano&pano='+sv[0]+'&heading='+sv[1]+'&pitch='+sv[2]+'&fov=75';
+   $('street').href=$('mapLink').href;
+   label($('street'),(sv?'在 Google 街景對照':'在 Google 地圖查看')+trip[chap][0]);
+   $('streetText').textContent=sv?'對照街景':'查看地圖';
+   $('mapLink').textContent='在 Google 地圖查看'+trip[chap][0];
+   Array.from(stops.children).forEach((e,j)=>e.setAttribute('aria-current',String(j===chap)));
+ }
+ $('rail').style.setProperty('--pct',(s/length*100)+'%');
+ range.value=s;range.setAttribute('aria-valuetext',Math.round(metres(s))+' 米');
+ $('metres').textContent=Math.round(metres(s));
+ if(s>=length||prev>=length)playState(auto);
+ prev=s;
+}
+function goTo(next,reset=false) {
+  start();seek=pace=0;s=clamp(next,0,length);
+  playState(false);if(reset)home(true);updateRoute();
+}
+function togglePlay(){
+ start();if(s>=length){goTo(0,true);}
+ pace=0;seek=0;playState(!auto);
+}
+function home(snap=false){guided=true;[targetLook,targetPitch]=framing();look=Math.atan2(Math.sin(look),Math.cos(look));if(snap===true){look=targetLook;pitch=targetPitch}start()}
+function stopMotion(){
+ keys.clear();drag=null;walkButton=null;manual=pace=seek=0;
+}
+function turn(x,y){
+ guided=false;targetLook+=x;targetPitch=clamp(targetPitch+y,-1.13,1.254);start();
+}
+function bind(){
+ $('total').textContent=' / '+Math.round(metres(length));
+ range.max=length;range.step=.1;
+ for(let i=0;i<trip.length;i++){
+   const dot=document.createElement('i');dot.style.left=(100*trip[i][2]/length)+'%';$('track').append(dot);
+   let b=document.createElement('button');
+   b.innerHTML='<small>'+String(i+1).padStart(2,'0')+'</small>'+trip[i][0]+'<span>'+Math.round(metres(trip[i][2]))+' m</span>';
+   b.onclick=()=>{goTo(trip[i][2],true);toggleStops(false);spot.focus({preventScroll:true})};
+   stops.append(b);
+ }
+ spot.onclick=()=>toggleStops(stops.hidden);
+ for(const b of document.querySelectorAll('[data-place]')){
+   b.onclick=()=>{goTo(trip[+b.dataset.place][2],true);toggleStops(false)};
+ }
+ document.addEventListener('pointerdown',e=>{if(!$('tour').contains(e.target))toggleStops(false)});
+ document.addEventListener('focusin',e=>{if(!$('tour').contains(e.target))toggleStops(false)});
+ modeButtons.forEach((b,i)=>b.onclick=()=>{
+   mode=i;modeButtons.forEach((p,j)=>p.setAttribute('aria-pressed',String(j===i)));
+ });
+ play.onclick=togglePlay;
+ range.addEventListener('input',()=>goTo(+range.value));
+ $('compass').onclick=home;
+ $('helpButton').onclick=()=>{stopMotion();dialog.showModal()};
+ dialog.addEventListener('click',e=>{if(e.target===dialog){let rect=dialog.getBoundingClientRect();
+  if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dialog.close()}});
+ const full=$('full');
+ if(!document.fullscreenEnabled)full.hidden=true;
+ full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{full.hidden=true}};
+ document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;icon(full,f?'collapse':'expand');label(full,f?'退出全螢幕':'全螢幕')});
+ $('sound').onclick=toggleSound;
+ canvas.addEventListener('pointerdown',e=>{
+   if(e.button!==0||drag)return;
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);
+ });
+ canvas.addEventListener('pointermove',e=>{
+   if(drag?.id!==e.pointerId)return;
+   const f=(e.pointerType==='touch'?2.04:1.67)/Math.min(innerWidth,innerHeight);
+   let dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+   if(dx||dy)turn(dx*f,dy*f);
+   drag.x=e.clientX;drag.y=e.clientY;
+ });
+ canvas.addEventListener('lostpointercapture',()=>{drag=null});
+ canvas.addEventListener('wheel',e=>{
+   if(e.ctrlKey||dialog.open)return;
+   e.preventDefault();playState(false);start();
+   seek=clamp(seek+e.deltaY*(e.deltaMode===1?.42:.011),-11,11);
+ },{passive:false});
+ for(let [item,k] of [['forward',1],['back',-1]]){
+   let el=$(item);
+   el.onpointerdown=e=>{
+    if(walkButton!==null)return;
+    walkButton=e.pointerId;el.setPointerCapture(e.pointerId);start();manual=k;playState(false);
+   };
+   el.onlostpointercapture=e=>{if(e.pointerId===walkButton){manual=0;walkButton=null}};
+   el.onclick=e=>{if(e.detail===0)goTo(s+k)};
+   el.oncontextmenu=e=>e.preventDefault();
+ }
+ window.addEventListener('keydown',e=>{
+    if(dialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.code==='Escape'){toggleStops(false);return}
+    if(e.target===range&&e.code.startsWith('Arrow'))return;
+    if(e.code==='Space'){
+      if(e.target.closest('button')&&e.target!==play&&e.target.matches(':focus-visible')&&e.target.closest('#stops,#jumps'))return;
+      e.preventDefault();if(!e.repeat)togglePlay();return;
+    }
+    if(!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return;
+    e.preventDefault();keys.add(e.code);
+    if(['KeyW','KeyS','ArrowUp','ArrowDown'].includes(e.code))playState(false);
+    start();
+ });
+ window.addEventListener('keyup',e=>keys.delete(e.code));
+ window.addEventListener('blur',stopMotion);
+ document.addEventListener('visibilitychange',()=>{stopMotion();last=0});
+ updateRoute();
+}
+// Filtered wind and swells only. Playback starts on an explicit click.
+let ac,audible=false;
+async function toggleSound(){
+ if(!ac){
+  ac=new AudioContext();
+  const n=ac.sampleRate*9,buffer=ac.createBuffer(2,n,ac.sampleRate);
+  for(let j=0;j<2;j++){
+    const a=buffer.getChannelData(j);
+    for(let i=0;i<n;i++)a[i]=Math.random()*2-1;
+  }
+  const bus=ac.createGain();bus.gain.value=.28;bus.connect(ac.destination);
+  for(let j=0;j<3;j++){
+   const src=ac.createBufferSource(),band=ac.createBiquadFilter(),amp=ac.createGain();
+   src.buffer=buffer;src.loop=true;src.playbackRate.value=.77+.14*j;
+   band.type='lowpass';band.frequency.value=[240,680,1740][j];band.Q.value=-2;
+   const lfo=ac.createOscillator(),gain=ac.createGain();
+   lfo.frequency.value=[.077,.132,.185][j];gain.gain.value=[.23,.126,.061][j];
+   lfo.connect(gain).connect(amp.gain);amp.gain.value=[.53,.188,.074][j];
+   src.connect(band).connect(amp).connect(bus);src.start();lfo.start();
+  }
+ }
+ if(audible)await ac.suspend();else await ac.resume();audible=ac.state==='running';
+ const el=$('sound');el.setAttribute('aria-pressed',String(audible));label(el,audible?'關閉海浪聲':'開啟海浪聲');icon(el,audible?'volume':'volume-x');
+}
+function update(dt){
+ if(dialog.open)return;
+ const input=(a,b)=>keys.has(a)||keys.has(b)?1:0;
+ const walk=clamp(manual+input('KeyW','ArrowUp')-input('KeyS','ArrowDown'),-1,1);
+ const rot=input('KeyA','ArrowLeft')-input('KeyD','ArrowRight');
+ if(rot)turn(dt*rot*1.15,0);
+ const damp=1-Math.exp(-dt*10.5);
+ pace+=((walk?walk*2.54:auto?1.38:0)-pace)*damp;
+ if(Math.abs(pace)<.002)pace=0;
+ if(Math.abs(seek)<.004)seek=0;
+ let inc=dt*pace+seek*damp;seek*=1-damp;
+ if(inc){
+   s=clamp(s+inc,0,length);
+   if((s===length&&inc>0)||(s===0&&inc<0))pace=seek=0;
+   updateRoute();
+ }
+ if(guided)[targetLook,targetPitch]=framing();
+ const response=reduce.matches?1:drag?1-Math.exp(-dt*23):damp;
+ look+=(targetLook-look)*response;pitch+=(targetPitch-pitch)*response;
+ const t=reduce.matches?1:1-Math.exp(-dt*4.7);
+ uniforms.day.value+=((mode===0?1:0)-uniforms.day.value)*t;
+ uniforms.night.value+=((mode===2?1:0)-uniforms.night.value)*t;
+ time+=dt*(reduce.matches?.22:1);uniforms.clock.value=time;
+ const swing=reduce.matches?0:Math.min(Math.abs(pace),1);
+ const off=Math.sin(s*4.74)*.016*swing;
+ const angle=look;
+ camera.position.copy(point(s));camera.position.x+=off;
+ camera.position.y+=1.695+Math.sin(s*9.48)*.014*swing;
+ camera.rotation.set(pitch,angle,-off*.066,'YXZ');
+ const nd='rotate('+(90+angle*180/Math.PI)+' 40 40)';
+ if(prevView!==nd){$('needle').setAttribute('transform',nd);prevView=nd}
+}
+async function boot(){
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+ renderer.info.autoReset=false;
+ await Promise.all([panoramas(uniforms),surfaces(uniforms)]);
+ const shadows=sunShadows(renderer,scene,uniforms);
+ const world=worldMaterial(uniforms);makeSky(skyline,uniforms);
+ const water=makeWater(scene,uniforms,renderer,camera,skyline);
+ quayside(scene,world);
+ const details=avenue(scene,world,uniforms);
+ const ships=traffic(skyline,world,uniforms,water);
+ const models=await survey(scene,skyline,uniforms,(n,total)=>{$('loading').querySelector('small').textContent='載入海旁三維地圖　'+Math.round(n*100/total)+'%'});
+ function resize(){
+   const w=innerWidth,h=innerHeight,aspect=w/h;
+
+   const dpr=Math.min(devicePixelRatio,aspect<1?1.6:1.55,Math.sqrt(3456000/(w*h)));
+   renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
+   camera.aspect=aspect;camera.fov=clamp(60+Math.max(0,1.4-aspect)*17,55,79);
+   camera.updateProjectionMatrix();water.resize(w*dpr,h*dpr);
+ }
+ resize();[look,pitch]=[targetLook,targetPitch]=framing();addEventListener('resize',resize);bind();
+ function frame(now){
+   let dt=last?Math.min(.095,(now-last)/1000):1/60;last=now;
+   update(dt);ships(time);cull(models,camera);details(1378-camera.position.z);shadows(camera);
+   renderer.info.reset();
+   water.render();renderer.render(scene,camera);
+   if(tick++%8===0){
+    const {memory,render}=renderer.info;
+    window.__THREE_GAME_DIAGNOSTICS__={renderer:{calls:render.calls,triangles:render.triangles,geometries:memory.geometries,textures:memory.textures,programs:renderer.info.programs.length,dpr:renderer.getPixelRatio()},models:models.length,point:camera.position.toArray(),walk:s,view:[look,pitch],clock:time,mode};
+   }
+   requestAnimationFrame(frame);
+ }
+ frame(performance.now());
+ const deadline=performance.now()+2700;
+ while(models.some(m=>m.near&&m.layers.some(l=>!l.full&&!l.failed))&&performance.now()<deadline)
+   await new Promise(requestAnimationFrame);
+ $('loading').style.opacity='0';setTimeout(()=>$('loading').hidden=true,620);
+}
+boot().catch(err=>{
+ console.error(err);$('loading').querySelector('small').textContent='無法啟動 3D 畫面，請用支援 WebGL 2 的瀏覽器開啟，並啟用圖形加速。';
+});

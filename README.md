@@ -1,0 +1,60 @@
+# 維港漫步 · 尖東海旁與天星碼頭 V3
+
+用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V3.html`。Three.js、地圖模型、相片和材質都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
+
+## 走到碼頭
+
+開場在鐘樓旁的海濱觀景台，望向停泊的小輪。按「自動漫步」會沿着觀景台轉彎、落樓梯，經巴士總站到碼頭入口的指示牌。要走全程可先選「尖東」，再按播放。模擬步線約 1.62 公里，包括走入太空館外的廣場再折返。進度顯示的是模型內的累計路程。
+
+| 操作 | 方法 |
+| --- | --- |
+| 前進或後退 | W、S 或上下方向鍵，手機按住箭嘴 |
+| 觀看周圍 | 拖曳畫面或按左右方向鍵 |
+| 回到導覽視角 | 按指南針 |
+| 自動漫步或暫停 | 播放鍵或空白鍵，抵達入口可重新漫步 |
+| 選擇地點 | 按左下方地名展開 15 站，或拖動進度條 |
+| 比對實景 | 按地圖圖示，另開附近的 Google 街景或地圖 |
+| 光線及聲音 | 可選日間、黃昏、夜晚，喇叭開關控制模擬海風和海浪聲 |
+
+## 位置與影像的限制
+
+天星碼頭、天星大廈、鐘樓、觀景台、文化中心、太空館、藝術館、麗晶酒店、K11 MUSEA、瑰麗酒店、香格里拉及尖東多座建築採用地政總署模型。網頁保留原有建築物位置、外形和外牆圖像，另在部分近景重建欄杆、遮蔭棚、樹木及指示牌。小輪、巴士、日夜光影和水面為模擬。沒有即時交通或人流。
+
+模型拍攝日期有別，外牆招牌、商戶、施工圍板、街道設施等或與今日不同。近距離觀看可見貼圖及多邊形細節限制。港島天際線為按角度投影的遠景照片，方位及距離為近似值。Google 只供開啟外部對照，網頁內沒有 Google 圖磚或街景影像。漫步路徑固定，只可在沿途轉向，並未開放室內或登船。作品只供觀賞。
+
+## 在本機建置
+
+安裝 Node.js 22 或以上版本，在解壓後的資料夾執行
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+```
+
+輸出為 `dist/Victoria-Harbour.html`。這個檔案可單獨複製及改名。已安裝 Chrome 時可執行 `npm.cmd test`，以 Playwright 檢查離線啟動、步行、15 個地點、光線及模擬觸控。另可用 `node check-route.mjs` 檢查手工補建的欄杆等物件有否與步線相交。
+
+- `src/route.js` 定義步線和鏡頭，座標依香港 1980 方格網，東距減 835000，北距減 817000，高程採主水平基準，以米為單位。
+- `src/survey.js` 讀取 `src/land` 內的 114 個模型包，建立幾何、材質及分區顯示，接近地標時另行解碼較精細的外牆圖像。
+- `src/quayside.js`、`src/avenue.js` 和 `src/boats.js` 提供沿路細節、碼頭指示、巴士及船隻。`src/atmosphere.js`、`src/sun.js` 及 `src/shading.js` 處理光影和倒影。
+- 建置時已包括全部轉換後的三維資料，毋須再下載原始地圖。另附 `tools/pack.mjs` 供參考，如要另行轉換，需安裝 Sharp 並以 Node.js 22.14+ 從已解壓地圖的目錄執行。輸入結構為 `4D/BUILDING/物件編號/物件編號.gltf` 等，按需調整工具內的輸出目錄。
+
+## 三維地圖資料及權屬
+
+三維地圖 © 香港特別行政區政府地政總署，經[空間數據共享平台](https://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1671676915450_88604&lang=tc)提供。資料的知識產權屬香港特別行政區政府及有關機構所有。來源為[可視化三維地圖（單體化模型）](https://data.gov.hk/tc-data/dataset/hk-landsd-openmap-3d-visualisation-map-individualised-models)，採用 4B、4C、4D、5A、5C 區部分資料。使用及轉發請保留上述來源和權屬聲明，並參閱[平台使用條款](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC)。
+
+網頁版本選取部分地物、轉換坐標、壓縮幾何和圖像，並簡化部分道路和海濱設施。地圖來源機構並無參與這個非官方網頁的設計和製作。
+
+## 圖片、材質及授權
+
+照片取自 Wikimedia Commons 的 3840 像素版本。場景對影像作取景、弧形投影、色調及水面倒影處理。下列照片與其衍生全景各自沿用原本的 CC BY-SA 授權。署名不表示作者認可此網頁。
+
+- `day.jpg` 及 V3 日間預覽　[Hong Kong Island Panorama (1)](https://commons.wikimedia.org/wiki/File:Hong_Kong_Island_Panorama_%281%29.jpg)，Prosperity Horizons，https://creativecommons.org/licenses/by-sa/4.0/
+- `dusk.jpg`　[Hong Kong Skyline Panorama – Dec 2008](https://commons.wikimedia.org/wiki/File:Hong_Kong_Skyline_Panorama_-_Dec_2008.jpg)，Photo by DAVID ILIFF. License CC BY-SA 3.0. https://creativecommons.org/licenses/by-sa/3.0/
+- `night.jpg`　[Night view of HongKong](https://commons.wikimedia.org/wiki/File:Night_view_of_HongKong.jpg)，Abdul Baqi，https://creativecommons.org/licenses/by-sa/4.0/
+
+鋪面與法線貼圖來自 [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02)，建築和木紋分別使用 [Concrete Floor 01](https://polyhaven.com/a/concrete_floor_01) 和 [Wood Table 001](https://polyhaven.com/a/wood_table_001)。日間天空使用 [Kloofendal 48d Partly Cloudy Pure Sky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)。材質由 Poly Haven 以 [CC0](https://polyhaven.com/license) 提供。
+
+Three.js r180 採用 MIT 授權，授權全文見 [THREE-LICENSE.txt](THREE-LICENSE.txt)，並已包含在建置後的 HTML。
+
+
+
