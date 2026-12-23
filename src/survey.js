@@ -6,7 +6,7 @@ import {compact} from './kit.js';
 // One unit is one metre. The origin for vertical coordinates is the simulated waterline.
 const shader=common+`
 uniform sampler2D atlas,stonePhoto,pavingPhoto;
-uniform float vegetation,terrain,infrastructure;
+uniform float vegetation,terrain,infrastructure,mall;
 varying vec2 surfaceUV;
 varying vec3 wp;
 uniform sampler2D sunMap;
@@ -68,17 +68,30 @@ void main(){
  c*=1.-shade*vec3(.342,.311,.23)*(.38+.62*day);
  float contrast=1.-.24*(1.-smoothstep(.031,.51,bright));
  c=mix(c,vec3(1.),(1.-contrast)*.161);
- float nightGlow=1.-day;
- if(terrain<.5&&vegetation<.5){
-  // Reflected sky on glazing, shallow wash on lower walls and window lights after dusk.
-  float pane=(1.-smoothstep(.16,.38,bright))*(1.-abs(n.y));
+ if(terrain<.5&&vegetation<.5&&infrastructure<.5){
+  // Use the facade photograph itself to select cool glazing. Dark stone,
+  // planted walls, and sign lettering must not pick up a grid of lights.
+  float pane=(1.-smoothstep(.13,.38,bright))*(1.-abs(n.y));
   float dusk=1.-day;
-  vec2 pt=vec2(abs(n.x)>abs(n.z)?wp.z:wp.x,wp.y);
-  float block=hash21(floor(pt/vec2(4.2,3.28)));
-  float strip=.86+.14*cos(wp.y*2.);
+  float glass=smoothstep(.018,.113,rgb.b-rgb.r)*smoothstep(.05,.19,bright);
+  float wash=exp(-.06*max(0.,wp.y-6.));
   c+=pane*vec3(.021,.04,.056)*day;
-  c+=dusk*(.39+.77*night)*pane*smoothstep(.491,.968,block)*vec3(.67,.473,.23)*strip;
-  c+=dusk*(.6+.27*pow(.5+.5*cos(pt.x*.49),2.))*vec3(.31,.204,.093)*exp(-.053*max(0.,wp.y-6.))*bright;
+  if(mall>.5){
+    // Follow the actual podium, recessed shopfront and soffit heights.
+    float lower=1.-smoothstep(11.5,12.4,wp.y);
+    float trim=exp(-abs(wp.y-12.28)*4.)+.56*exp(-abs(wp.y-18.18)*4.);
+    float gold=smoothstep(.015,.147,rgb.r-rgb.b)*smoothstep(.005,.062,rgb.r-rgb.g);
+    float garden=smoothstep(.002,.036,rgb.g-rgb.r)*smoothstep(.016,.096,rgb.g-rgb.b);
+    float frontage=smoothstep(211.,223.,wp.x)*(1.-smoothstep(258.,304.,wp.x));
+    c+=dusk*(vec3(.368,.242,.108)*gold+vec3(.231,.149,.084)*bright*lower*(1.-garden));
+    c+=dusk*frontage*vec3(.94,.655,.39)*(.384*trim*(.19+bright)+.223*lower*glass);
+    c+=dusk*vec3(.328,.244,.187)*max(.0,-n.y)*wash;
+    c+=dusk*vec3(.041,.089,.048)*garden;
+  }else{
+    float glow=glass*pane*mix(.19,.42,smoothstep(10.,25.,wp.y));
+    c+=dusk*glow*vec3(.84,.624,.409);
+    c+=dusk*(.63+.17*pow(.5+.5*cos((wp.x+wp.z)*.32),2.))*vec3(.31,.204,.093)*wash*bright;
+  }
  }
  c*=1.-.32*(1.-smoothstep(.78,3.8,wp.y));
  c+=.011*(hash21(gl_FragCoord.xy)-.5);
@@ -200,7 +213,7 @@ export async function survey(scene,skyline,uniforms,progress){
       const geo=read(arr,meta,n,bytesPerIndex,rep);
       const m=new T.ShaderMaterial({
        uniforms:{clock:uniforms.clock,day:uniforms.day,night:uniforms.night,noiseMap:uniforms.noiseMap,stonePhoto:uniforms.stonePhoto,pavingPhoto:uniforms.pavingPhoto,
-          sunMatrix:uniforms.sunMatrix,sunMap:uniforms.sunMap,texel:uniforms.texel,atlas:{value:tex},terrain:{value:type==='T'||type==='G'?1:0},vegetation:{value:type==='V'?1:0},infrastructure:{value:type==='I'?1:0}},
+          sunMatrix:uniforms.sunMatrix,sunMap:uniforms.sunMap,texel:uniforms.texel,atlas:{value:tex},mall:{value:meta.id.startsWith('B36052')?1:0},terrain:{value:type==='T'||type==='G'?1:0},vegetation:{value:type==='V'?1:0},infrastructure:{value:type==='I'?1:0}},
        side:T.DoubleSide,
        vertexShader:`varying vec2 surfaceUV;varying vec3 wp;
        void main(){surfaceUV=uv;wp=position;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,

@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {V,TAU,rng,cos,sin} from './kit.js';
+import {horizon} from './horizon.js';
+import {V} from './kit.js';
 export const common=`
 uniform float clock,day,night;
 uniform sampler2D noiseMap;
@@ -33,6 +34,7 @@ export async function panoramas(uniforms){
  const clouds=new T.DataTexture(data,width,height,T.RGBAFormat,type);
  clouds.flipY=true;clouds.needsUpdate=true;clouds.wrapS=T.RepeatWrapping;clouds.magFilter=clouds.minFilter=T.LinearFilter;
  uniforms.clouds={value:clouds};
+ uniforms.shoreAtlas={value:horizon()};
  const loader=new T.TextureLoader();
  const [daylight,evening,late]=await Promise.all([dayImage,dusk,nightImage].map(url=>loader.loadAsync(url)));
  for (const [key,value] of Object.entries({daylight,evening,late})){
@@ -51,59 +53,112 @@ export function makeSky(scene,uniforms) {
   fragmentShader:common+`
   varying vec3 ray;
   uniform sampler2D daylight,evening,late,clouds;
-  // Cylindrical survey view. A finite radius makes the skyline move as the eye travels.
+  uniform sampler2D shoreAtlas;
+  // Project sky directions independently of the eye position. Only the lower
+  // skyline has parallax. Neither a photo column nor a row is ever extended.
+  vec3 dome(vec3 d){
+    float up=max(0.,d.y);
+    float t=smoothstep(-.05,.68,up);
+    float theta=atan(-d.x,-d.z);
+    vec2 st=vec2(theta*.159154943+.335,.5+asin(clamp(d.y,-1.,1.))*.318309886);
+    vec3 sky=texture2D(clouds,st).rgb;
+    sky=pow(max(sky*1.31/(.816+sky),vec3(.0)),vec3(.51));
+    sky=mix(sky,vec3(.77,.843,.927),.43*(1.-smoothstep(.02,.606,up)));
+    sky=mix(sky,vec3(.27,.602,.906),.244*smoothstep(.05,.52,up));
+    float cloud=dot(sky,vec3(.31,.56,.13))-.59;
+    float mist=fbm(d.xz*2.55/(.13+up)+clock*.002)-.49;
+    float west=pow(max(.0,dot(d,normalize(vec3(-.19,.23,-1.)))),4.);
+    float halo=exp(-5.3*up);
+    vec3 twilight=mix(vec3(.763,.543,.445),vec3(.086,.154,.282),1.-exp(-4.95*up));
+    vec3 afterglow=mix(vec3(1.,.642,.383),vec3(.648,.692,.81),smoothstep(.0,.307,up));
+    twilight=mix(twilight,afterglow,west*(1.-smoothstep(.29,.85,up)));
+    twilight+=(.162*cloud+.109*mist)*(.59+.41*t);
+    twilight+=vec3(.014,.036,.068)*sin(3.14*up);
+    float blueHour=pow(max(0.,dot(d,normalize(vec3(-.95,.219,-.27)))),5.);
+    twilight+=vec3(-.067,.073,.196)*blueHour*smoothstep(.035,.174,up)*(1.-smoothstep(.3,.67,up));
+    vec3 nightSky=mix(vec3(.041,.075,.144),vec3(.214,.229,.315),halo);
+    nightSky+=vec3(.113,.049,.029)*west*halo+(.104*cloud+.056*mist);
+    return period(twilight,sky,nightSky);
+  }
+  vec3 beyond(vec3 air,vec2 bearing,float az,float h){
+    float ridge=.077+.018*sin(az*5.+.6)+.015*sin(az*11.);
+    ridge+=.07*(fbm(bearing*9.)-.37)+.014*(fbm(bearing*67.)-.53);
+    float crest=max(.039,ridge)*(.89+.17*sin(az*4.+sin(az)));
+    float valley=.055+.022*sin(az*8.)+.04*(fbm(bearing*16.)-.51);
+    vec3 back=period(vec3(.461,.36,.395),vec3(.491,.606,.702),vec3(.103,.121,.188));
+    vec3 front=period(vec3(.337,.303,.355),vec3(.379,.491,.565),vec3(.08,.09,.147));
+    float grit=(fbm(bearing*52.+h*49.)-.47)*.137;
+    vec3 land=mix(air,back+grit*(1.-.82*night),1.-smoothstep(crest-.0015,crest+.0015,h));
+    land=mix(land,front+grit*(1.-.87*night),1.-smoothstep(valley-.0015,valley+.0015,h));
+    // The azimuth is periodic. Compute its screen-space differential on the
+    // circle, avoiding the discontinuity of atan at the antimeridian.
+    vec2 tangent=vec2(bearing.y,-bearing.x)*.159154943;
+    float v=(h*1303.8+12.)/320.;
+    vec2 dx=vec2(dot(tangent,dFdx(bearing)),dFdx(v));
+    vec2 dy=vec2(dot(tangent,dFdy(bearing)),dFdy(v));
+    vec4 tex=textureGrad(shoreAtlas,vec2(az*.159154943,v),dx,dy);
+    vec3 info=tex.rgb/max(.01,tex.a);
+    vec3 base=mix(vec3(.253,.354,.439),vec3(.384,.368,.338),info.g)+.565*info.r;
+    vec3 late=vec3(.039,.054,.093)+info.r*vec3(.122,.123,.174);
+    vec3 light=mix(vec3(.524,.782,1.),vec3(1.,.699,.39),smoothstep(.18,.65,info.g));
+    light*=info.b*(1.21+.51*info.b);
+    vec4 glow=textureLod(shoreAtlas,vec2(az*.159154943,v),3.5);
+    late+=glow.b*vec3(.211,.183,.184);
+    vec3 city=period(base*vec3(.626,.535,.543)+light*.67,base,late+light);
+    city=mix(city,air,period(vec3(.19),vec3(.237),vec3(.083)).r);
+    return mix(land,city,tex.a);
+  }
+  float aperture(float x,float a,float b,float span){
+    return smoothstep(a,a+span,x)*(1.-smoothstep(b-span,b,x));
+  }
+  float peak(float x,float center,float radius){
+    return 1.-smoothstep(.29,1.,abs(x-center)/radius);
+  }
   void main(){
     vec3 d=normalize(ray);
     vec2 base=cameraPosition.xz-vec2(125.,827.);
-    vec2 unitRay=normalize(d.xz);
+    float run=max(.0001,length(d.xz));
+    vec2 unitRay=d.xz/run;
     float l=dot(unitRay,base);
     float k=sqrt(1850.*1850.-dot(base,base)+l*l)-l;
-    vec2 hit=base+k*unitRay;
-    float az=atan(-hit.x,-hit.y);
-    if(az<-.68)az+=6.283185;
-    float h=(cameraPosition.y+k*d.y/length(d.xz))/1850.;
+    vec2 bearing=normalize(base+k*unitRay);
+    float az=atan(-bearing.x,-bearing.y);
+    float h=(cameraPosition.y+k*d.y/run)/1850.;
+    vec3 air=dome(d);
+    vec3 col=beyond(air,bearing,az,h);
+    // Photo bounds are different for each exposure. Blend to distant geometry
+    // while the source still has valid pixels, including at the top of frame.
     float u=(2.124-az)/2.265;
-    float actualU=u;
-    float side=smoothstep(.92,1.176,u)+1.-smoothstep(-.26,.051,u);
-    if (u<.012)u=.012+abs(mod(.012-u+.191,.382)-.191);
-    if (u>.978)u=.978-abs(mod(u-.978+.066,.132)-.066);
-    float e=0.159+h/.374;
-    float n=.441+.025*(u-.48)+h/.618;
-    float a=.25+h/.365;
-    float mapN=clamp((u-.365)*1.181+.307,.005,.995);
+    u+=.24*max(0.,.343-u);
+    float e=.159+h/.374, n=.441+.025*(u-.48)+h/.618, a=.25+h/.365;
+    float mapN=(u-.365)*1.181+.307;
     float mapA=.446+(u-.362)*.866;
-    mapA=.064+abs(mapA-.064);
-    vec3 ev=texture2D(evening,vec2(u,clamp(e,.145,.996))).rgb;
-    vec3 dn=texture2D(daylight,vec2(mapA,clamp(a,.206,.996))).rgb;
-    vec3 nt=texture2D(late,vec2(mapN,clamp(n,.397,.994))).rgb;
-    float fade=clamp(side,0.,1.);
-    float sy=max(0.,d.y);
-    float p=fbm(d.xz*2.5/(sy+.11)+clock*.002);
-    vec3 z=texture2D(evening,vec2(u,.991),3.15).rgb;
-    ev=mix(ev,z*(1.-.61*smoothstep(.30,.88,sy))+.061*(p-.5),smoothstep(.882,1.,e));
+    // Feather the sky over broad arcs. Very narrow masks around towers
+    // cause a visible column wherever the photo and sky have different hues.
+    float topD=.084+.037*peak(mapA,.65,.246)+.117*peak(mapA,.822,.108)+.067*peak(mapA,.442,.119);
+    float topE=.114+.111*peak(u,.362,.22)+.112*peak(u,.795,.20);
+    float topN=.124+.117*peak(mapN,.818,.19)+.07*peak(mapN,.308,.22);
+    float coverD=aperture(mapA,.101,.978,.067);
+    float coverE=aperture(u,.008,.987,.082);
+    float coverN=aperture(mapN,.005,.997,.068);
+    float maskD=coverD*(1.-smoothstep(topD-.013,topD+.069,h))*(1.-smoothstep(.878,.999,a));
+    float maskE=coverE*(1.-smoothstep(topE-.025,topE+.114,h))*(1.-smoothstep(.78,.999,e));
+    float maskN=coverN*(1.-smoothstep(topN-.016,topN+.118,h))*(1.-smoothstep(.898,.999,n));
+    vec3 dn=texture2D(daylight,vec2(mapA,a)).rgb;
+    vec3 ev=texture2D(evening,vec2(u,e)).rgb;
+    vec3 nt=texture2D(late,vec2(mapN,n)).rgb;
+    // Separate blue daylight sky from similarly tall, darker buildings.
+    // Retain fine roof and antenna detail while the cloud field continues overhead.
+    float blue=smoothstep(.088,.234,dn.b-dn.r)*smoothstep(.485,.70,dn.b);
+    float clear=smoothstep(.064,.119,h)*blue;
+    float haze=smoothstep(.108,.192,h)*smoothstep(.59,.81,min(dn.r,dn.g));
+    dn=mix(dn,air,max(max(clear,haze),smoothstep(.062,.218,h)*smoothstep(.85,.958,mapA)));
+    dn=mix(dn,vec3(.783,.853,.911),.155*(1.-smoothstep(.145,.43,h)));
     ev=pow(ev,vec3(.957,.965,.985));
     ev+=vec3(.121,.044,.014)*exp(-6.*abs(u-.931))*smoothstep(.01,.145,h);
-    vec3 air=texture2D(clouds,vec2(az*.159155+.335,.50+asin(clamp(d.y,-1.,1.))*.31831)).rgb;
-    air=pow(air*1.31/(.816+air),vec3(.51));
-    air=mix(air,vec3(.77,.843,.927),.43*(1.-smoothstep(.02,.606,sy)));
-    air=mix(air,vec3(.27,.602,.906),.244*smoothstep(.05,.52,sy));
-    dn=mix(dn,air,smoothstep(.72,.999,a));
-    dn=mix(dn,air,smoothstep(.056,.21,h)*smoothstep(.78,.935,actualU));
-    float farHills=.016+.0038*sin(az*29.)+.002*sin(az*67.)+.021*fbm(vec2(az*17.,1.));
-    vec3 west=mix(vec3(.596,.713,.78),air,smoothstep(farHills-.003,farHills+.003,h));
-    dn=mix(dn,west,smoothstep(.936,.985,actualU));
-    nt=mix(nt,texture2D(late,vec2(mapN,.99),3.9).rgb*(1.-.7*smoothstep(.34,.91,sy)),smoothstep(.891,1.,n));
-    dn=mix(dn,vec3(.783,.853,.911),.155*(1.-smoothstep(.145,.43,sy)));
-    vec3 col=period(ev,dn,nt);
-    col=mix(col,period(vec3(.394,.361,.393),vec3(.534,.688,.773),vec3(.156,.164,.234)),fade*.34*exp(-max(0.,h)*14.));
-    col=mix(col,period(vec3(.133,.221,.331),vec3(.156,.438,.703),vec3(.025,.044,.098)),smoothstep(.35,.92,sy));
-    // Both ends of a partial harbour panorama face inland. Blend into one continuous sky there.
-    float back=smoothstep(.709,1.19,1.-cos(az-1.123));
-    float height=smoothstep(.0,.672,sy);
-    vec3 blue=mix(vec3(.144,.164,.244),vec3(.031,.052,.113),height);
-    vec3 amber=mix(vec3(.769,.556,.436),vec3(.142,.217,.356),smoothstep(.0,.46,sy));
-    vec3 inland=period(amber+.073*(p-.5),air,blue+.039*(p-.5));
-    col=mix(col,inland,back);
+    float waterline=smoothstep(-.022,-.003,h);
+    vec3 photo=period(mix(mix(col,air,coverE),ev,maskE),mix(mix(col,air,coverD),dn,maskD),mix(mix(col,air,coverN),nt,maskN));
+    col=mix(col,photo,waterline);
     col+=(hash21(gl_FragCoord.xy)-.5)/245.;
     gl_FragColor=vec4(col,1.);
   }`
@@ -134,6 +189,7 @@ export function makeWater(scene,uniforms,renderer,camera,skyline) {
     return w;
   }
   void main(){
+   if(length(pos.xz-vec2(125.,827.))>1850.)discard;
    vec3 v=pos-cameraPosition;
    float dist=length(v);v/=dist;
    vec2 screen=.5+.5*proj.xy/proj.w;

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import {gzipSync} from 'node:zlib';
-const base='../harbour3/src/land/';
+const base=process.env.LAND_OUTPUT||'../harbour3/src/land/';
 fs.mkdirSync(base,{recursive:true});
 const trace=process.argv.includes('--trace');
 const pat=new RegExp(process.argv[2]||'');
@@ -82,7 +82,8 @@ for(const file of files){
         const a=ii[n]*3,b=ii[n+1]*3,c=ii[n+2]*3;
         const x=(pos[a]+pos[b]+pos[c])/3+Z.c[0];
         const y=(pos[a+1]+pos[b+1]+pos[c+1])/3+Z.c[1];
-        if(y>Math.max(375,.9*(x-1250)+585)||x>1660){n+=2;continue}
+        const outside=id.startsWith('I36000174')?y>Math.max(490,.9*(x-1250)+766):y>375;
+        if(outside){n+=2;continue}
       }
       let a=ii[n],x=a*3,u=a*2;
       let X=Math.round((pos[x]+Z.c[0]-Z.lo[0])/Z.scale[0]),Y=Math.round((pos[x+1]+Z.c[1]-Z.lo[1])/Z.scale[1]),H=Math.round((pos[x+2]+Z.c[2]-Z.lo[2])/Z.scale[2]);
