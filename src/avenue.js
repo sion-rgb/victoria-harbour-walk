@@ -155,7 +155,7 @@ function pole(g,lights,s){
  g.post(p.x,p.y+3.68,p.z,.078,.396,0xe8e7db,LAMP,.078,13,true);
  g.post(p.x,p.y+4.076,p.z,.09,.121,0x817c75,silver,.09,14,true);
  g.post(p.x,p.y,p.z,.155,.117,0x83827c,silver,.152,12,true);
- p.y+=3.9;lights.add(p,2.1,0xffdb9d,.47);
+ p.y+=3.9;lights.add(p,3.28,0xffd792,1.69);
 }
 function parasol(g,s,x,shade){
  const p=at(s,x);

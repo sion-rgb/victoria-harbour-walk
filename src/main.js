@@ -6,9 +6,13 @@ import {makeWater,makeSky,panoramas} from './atmosphere.js';
 import {worldMaterial,surfaces} from './shading.js';
 
 import {sunShadows} from './sun.js';
+import {promenadeLights} from './lamps.js';
 import {quayside} from './quayside.js';
 import {avenue} from './avenue.js';
 import {traffic} from './boats.js';
+import {visitors} from './visitors.js';
+import {roadTraffic} from './traffic.js';
+import {groundSampler} from './ground.js';
 import {leafTexture} from './quay.js';
 
 const $=id=>document.getElementById(id), canvas=$('world'),clamp=T.MathUtils.clamp;
@@ -20,8 +24,13 @@ let guided=true;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const scene=new T.Scene(),skyline=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.053,8000);
 scene.add(skyline);
-const uniforms={day:{value:1},night:{value:0},clock:{value:0},noiseMap:{value:texture()},leaves:{value:leafTexture()}};
-let s=trip[13][2],mode=0,auto=false,time=0,manual=0,pace=0,look=0,pitch=0,targetLook=0,targetPitch=0;
+const uniforms={vehicles:{value:Array.from({length:8},()=>new T.Vector4())},day:{value:1},night:{value:0},clock:{value:0},noiseMap:{value:texture()},leaves:{value:leafTexture()}};
+const params=new URLSearchParams(location.search);
+const firstStop=trip[Number(params.get('stop'))-1]||trip[13];
+let mode=Math.max(0,['day','dusk','night'].indexOf(params.get('time')));
+uniforms.day.value=Number(mode===0);
+uniforms.night.value=Number(mode===2);
+let s=firstStop[2],auto=false,time=0,manual=0,pace=0,look=0,pitch=0,targetLook=0,targetPitch=0;
 let chap=-1,drag=null,walkButton=null,keys=new Set(),seek=0,prev=0,prevView='',last=0,tick=0;
 const play=$('go'),dialog=$('help'),stops=$('stops'),spot=$('location'),range=$('seek');
 
@@ -93,8 +102,13 @@ function bind(){
  }
  document.addEventListener('pointerdown',e=>{if(!$('tour').contains(e.target))toggleStops(false)});
  document.addEventListener('focusin',e=>{if(!$('tour').contains(e.target))toggleStops(false)});
+ function setMode(index){
+   mode=index;
+   modeButtons.forEach((p,j)=>p.setAttribute('aria-pressed',String(j===mode)));
+ }
+ setMode(mode);
  modeButtons.forEach((b,i)=>b.onclick=()=>{
-   mode=i;modeButtons.forEach((p,j)=>p.setAttribute('aria-pressed',String(j===i)));
+   setMode(i);
  });
  play.onclick=togglePlay;
  range.addEventListener('input',()=>goTo(+range.value));
@@ -216,9 +230,13 @@ async function boot(){
  const world=worldMaterial(uniforms);makeSky(skyline,uniforms);
  const water=makeWater(scene,uniforms,renderer,camera,skyline);
  quayside(scene,world);
+ promenadeLights(scene,world,uniforms);
  const details=avenue(scene,world,uniforms);
  const ships=traffic(skyline,world,uniforms,water);
  const models=await survey(scene,skyline,uniforms,(n,total)=>{$('loading').querySelector('small').textContent='載入海旁三維地圖　'+Math.round(n*100/total)+'%'});
+ const height=groundSampler(models);
+ const crowds=visitors(scene,world,height);
+ const cars=roadTraffic(scene,world,uniforms,height);
  function resize(){
    const w=innerWidth,h=innerHeight,aspect=w/h;
 
@@ -230,7 +248,7 @@ async function boot(){
  resize();[look,pitch]=[targetLook,targetPitch]=framing();addEventListener('resize',resize);bind();
  function frame(now){
    let dt=last?Math.min(.095,(now-last)/1000):1/60;last=now;
-   update(dt);ships(time);cull(models,camera);details(1378-camera.position.z);shadows(camera);
+   update(dt);ships(time);crowds(s,camera.position,time);cars(camera.position,time);cull(models,camera);details(1378-camera.position.z);shadows(camera);
    renderer.info.reset();
    water.render();renderer.render(scene,camera);
    if(tick++%8===0){

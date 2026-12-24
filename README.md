@@ -1,6 +1,10 @@
-# 維港漫步 · 尖東海旁與天星碼頭 V3.1
+# 維港漫步 · 尖東海旁與天星碼頭 V3.2
 
-用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V3.1.html`。Three.js、地圖模型、相片和材質都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
+用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V3.2.html`。Three.js、地圖模型、相片和材質都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
+
+[由尖東開始夜遊](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=1)　·　[在九龍香格里拉看車流](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=4)　·　[星光大道夜景](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=9)
+
+網址可用 `stop=1` 至 `stop=15` 選擇起點，用 `time=day`、`time=dusk` 或 `time=night` 選擇時段。開啟後仍可隨時換站和切換光線。
 
 ## 走到碼頭
 
@@ -18,7 +22,7 @@
 
 ## 位置與影像的限制
 
-天星碼頭、天星大廈、鐘樓、觀景台、文化中心、太空館、藝術館、麗晶酒店、K11 MUSEA、瑰麗酒店、香格里拉及尖東多座建築採用地政總署模型。網頁保留原有建築物位置、外形和外牆圖像，另在部分近景重建欄杆、遮蔭棚、樹木及指示牌。小輪、巴士、K11 通道內的補建櫥窗、日夜光影和水面為模擬。沒有即時交通或人流。
+天星碼頭、天星大廈、鐘樓、觀景台、文化中心、太空館、藝術館、麗晶酒店、K11 MUSEA、瑰麗酒店、香格里拉及尖東多座建築採用地政總署模型。網頁保留原有建築物位置、外形和外牆圖像，另在部分近景重建欄杆、遮蔭棚、樹木及指示牌。行人、梳士巴利道上的紅的士、私家車、雙層巴士、小輪和水面均為模擬，沒有接駁即時交通或人流數據。街燈、酒店和寫字樓的窗燈、地標射燈及 K11 通道內的補建櫥窗按場景需要配置，與實景會有差異。
 
 模型拍攝日期有別，外牆招牌、商戶、施工圍板、街道設施等或與今日不同。近距離觀看可見貼圖及多邊形細節限制。港島天際線為按角度投影的遠景照片，方位及距離為近似值。照片範圍之外由 `src/horizon.js` 模擬遠岸樓群，配合天空及山景延續海岸線。Google 只供開啟外部對照，網頁內沒有 Google 圖磚或街景影像。漫步路徑固定，只可在沿途轉向，並未開放室內或登船。作品只供觀賞。
 
@@ -31,11 +35,12 @@ npm.cmd ci
 npm.cmd run build
 ```
 
-輸出為 `dist/Victoria-Harbour.html`。這個檔案可單獨複製及改名。已安裝 Chrome 時可執行 `npm.cmd test`，以 Playwright 檢查離線啟動、步行、15 個地點、光線及模擬觸控。`node tools/check-horizon.mjs` 會檢查尖東日景、黃昏及星光大道夜景有否出現大片空白或水平拉線。另可用 `node check-route.mjs` 檢查手工補建的欄杆等物件有否與步線相交。
+輸出為 `dist/Victoria-Harbour.html`。這個檔案可單獨複製及改名。已安裝 Chrome 時可執行 `npm.cmd test`，以 Playwright 檢查離線啟動、步行、15 個地點、光線及模擬觸控。`node tools/check-horizon.mjs` 會檢查尖東日景、黃昏及星光大道夜景有否出現大片空白或水平拉線。`node tools/check-night.mjs` 以固定鏡頭檢查夜景連結、陸上車流和行人有否移動。另可用 `node check-route.mjs` 檢查手工補建的欄杆等物件有否與步線相交。
 
 - `src/route.js` 定義步線和鏡頭，座標依香港 1980 方格網，東距減 835000，北距減 817000，高程採主水平基準，以米為單位。
 - `src/survey.js` 讀取 `src/land` 內的 189 個模型包，建立幾何、材質及分區顯示，接近地標時另行解碼較精細的外牆圖像。
 - `src/quayside.js`、`src/avenue.js` 和 `src/boats.js` 提供沿路細節、碼頭指示、巴士及船隻。`src/atmosphere.js`、`src/sun.js` 及 `src/shading.js` 處理光影和倒影。
+- `src/lamps.js` 和 `src/windows.js` 處理街燈的照明範圍和不同建築的夜間燈光。`src/visitors.js` 和 `src/traffic.js` 讓行人與車輛沿各自的路線移動，並透過 `src/ground.js` 讀取地形高度。
 - 建置時已包括全部轉換後的三維資料，毋須再下載原始地圖。另附 `tools/pack.mjs` 供參考，如要另行轉換，需安裝 Sharp 並以 Node.js 22.14+ 從已解壓地圖的目錄執行。輸入結構為 `4D/BUILDING/物件編號/物件編號.gltf` 等，可用 `LAND_OUTPUT` 環境變數指定輸出目錄。
 
 ## 三維地圖資料及權屬

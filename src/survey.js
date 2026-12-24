@@ -1,10 +1,13 @@
 import * as T from 'three';
 import {common} from './atmosphere.js';
+import {streetShader} from './lamps.js';
+import {nightWindows,profile} from './windows.js';
 import {compact} from './kit.js';
 
 // Native Hong Kong 1980 Grid. x is north minus 817000, z is east minus 835000.
 // One unit is one metre. The origin for vertical coordinates is the simulated waterline.
-const shader=common+`
+const shader=common+streetShader+nightWindows+`
+uniform vec4 vehicles[8];
 uniform sampler2D atlas,stonePhoto,pavingPhoto;
 uniform float vegetation,terrain,infrastructure,mall;
 varying vec2 surfaceUV;
@@ -86,14 +89,39 @@ void main(){
     c+=dusk*(vec3(.368,.242,.108)*gold+vec3(.231,.149,.084)*bright*lower*(1.-garden));
     c+=dusk*frontage*vec3(.94,.655,.39)*(.384*trim*(.19+bright)+.223*lower*glass);
     c+=dusk*vec3(.328,.244,.187)*max(.0,-n.y)*wash;
+    c+=dusk*frontage*vec3(.58,.435,.236)*glass*lower*(1.-garden);
     c+=dusk*vec3(.041,.089,.048)*garden;
   }else{
-    float glow=glass*pane*mix(.19,.42,smoothstep(10.,25.,wp.y));
+    float glow=glass*pane*.16;
+    if(dusk>.001)c+=buildingLight(wp,n,rgb,bright)*dusk*(.38+.62*night);
     c+=dusk*glow*vec3(.84,.624,.409);
     c+=dusk*(.63+.17*pow(.5+.5*cos((wp.x+wp.z)*.32),2.))*vec3(.31,.204,.093)*wash*bright;
   }
  }
  c*=1.-.32*(1.-smoothstep(.78,3.8,wp.y));
+ vec3 local=streetLight(wp,n);
+ c+=local*(.165+.594*c+.145*bright)*(1.+.12*ground);
+ // Project short light cones and contact shadows directly onto the road.
+ if(ground>.36&&wp.z>1160.&&wp.x>361.&&wp.y<8.8&&dist<84.){
+   float attenuation=ground*(1.-smoothstep(47.,84.,dist));
+   for(int i=0;i<8;i++){
+     vec4 car=vehicles[i];
+     float halfLength=length(car.zw);
+     if(halfLength<.1)break;
+     vec2 delta=wp.xz-car.xy;
+     if(dot(delta,delta)>460.)continue;
+     vec2 dir=car.zw/halfLength;
+     float along=dot(delta,dir),offset=abs(dot(delta,vec2(dir.y,-dir.x)));
+     float across=halfLength>4.?1.28:.94;
+     c*=1.-.65*attenuation*(1.-smoothstep(across-.26,across+.37,offset))
+        *(1.-smoothstep(halfLength-.56,halfLength+.7,abs(along)));
+     float t=along-halfLength;
+     float spread=1.-smoothstep(.15,.69+max(0.,t)*.21,abs(offset-across*.68));
+     float cone=smoothstep(.05,1.87,t)*(1.-smoothstep(1.9,13.92,t))*spread;
+     float brake=exp(-.37*abs(t+2.*halfLength)-.77*abs(offset-across*.82));
+     c+=attenuation*(1.-day)*(vec3(.45,.38,.27)*cone+vec3(.29,.033,.018)*brake);
+   }
+ }
  c+=.011*(hash21(gl_FragCoord.xy)-.5);
  vec3 fog=period(vec3(.545,.521,.589),vec3(.77,.83,.879),vec3(.132,.174,.269));
  c=mix(c,fog,1.-exp(-max(dist-14.,0.)*.000755));
@@ -212,7 +240,7 @@ export async function survey(scene,skyline,uniforms,progress){
       pointer+=b+p;
       const geo=read(arr,meta,n,bytesPerIndex,rep);
       const m=new T.ShaderMaterial({
-       uniforms:{clock:uniforms.clock,day:uniforms.day,night:uniforms.night,noiseMap:uniforms.noiseMap,stonePhoto:uniforms.stonePhoto,pavingPhoto:uniforms.pavingPhoto,
+       uniforms:{...profile(meta),vehicles:uniforms.vehicles,streetMap:uniforms.streetMap,clock:uniforms.clock,day:uniforms.day,night:uniforms.night,noiseMap:uniforms.noiseMap,stonePhoto:uniforms.stonePhoto,pavingPhoto:uniforms.pavingPhoto,
           sunMatrix:uniforms.sunMatrix,sunMap:uniforms.sunMap,texel:uniforms.texel,atlas:{value:tex},mall:{value:meta.id.startsWith('B36052')?1:0},terrain:{value:type==='T'||type==='G'?1:0},vegetation:{value:type==='V'?1:0},infrastructure:{value:type==='I'?1:0}},
        side:T.DoubleSide,
        vertexShader:`varying vec2 surfaceUV;varying vec3 wp;

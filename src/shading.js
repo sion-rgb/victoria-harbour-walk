@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {streetShader} from './lamps.js';
 import {common} from './atmosphere.js';
 import pavingPhoto from './concrete_pavement_02.jpg';
 import normalPhoto from './pavement_normals.jpg';
@@ -29,7 +30,7 @@ const vertexShader=surface+`
  void main(){
    vec3 vertex=position;
    if(meta.x==35.){
-     float stride=clock*6.05+modelMatrix[3].x*.05;
+     float stride=clock*5.79+uv.y;
      float lift=max(0.,-sin(stride)*sign(meta.y));
      float cycle=-cos(stride)*sign(meta.y);
      float h=position.y/uv.x;
@@ -125,7 +126,7 @@ vec3 pavement(vec3 v,vec3 n,float d,float x,float s,float lam){
 }
 `;
 export function worldMaterial(uniforms) {
- return new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader,fragmentShader:common+surface+fog+shore+paving+`
+ return new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader,fragmentShader:common+streetShader+surface+fog+shore+paving+`
  uniform sampler2D leaves,sunMap;
  uniform mat4 sunMatrix;
  uniform float texel;
@@ -157,7 +158,6 @@ export function worldMaterial(uniforms) {
     if(abs(mod(s+1.33,12.)-6.)<.091)mat*=.49;
     mat*=1.-.18*exp(-max(.0,x-.218)*3.);
     mat*=period(vec3(.457,.481,.576),vec3(1.027,1.013,1.),vec3(.19,.24,.34));
-    mat+=vec3(.427,.276,.136)*exp(-.131*pow(abs(mod(s+1.,24.)-12.),2.)-.138*(x-8.)*(x-8.))*(1.-day);
     return mat;
  }
  void main(){
@@ -178,7 +178,7 @@ export function worldMaterial(uniforms) {
     c=pavement(v,n,d,x,s,lam);
    }else if(k==3||k==4||k==8){
     c*=.627+power*(k==3?.97:.42);
-    if(k==3)c+=.15*power;
+    if(k==3)c+=vec3(.102,.05,.018)*power;
    }else{
     vec3 l=normalize(vec3(-.55,1.,.41));
     float rim=pow(1.-max(0.,dot(n,v)),3.);
@@ -230,13 +230,16 @@ export function worldMaterial(uniforms) {
       c+=rim*vec3(.071,.104,.151)*day;
       c*=.59+.41*smoothstep(-.094,1.28,pos.y);
     }
+    if(k==35)c+=vec3(.202,.159,.114)*power*(.63+.37*n.y)*(.2+albedo);
     if(k==19){
       vec3 refl=reflection(r,1.4);
-      float v=hash21(floor(pos.xz*.49));
+      float v=hash21(floor(coords*vec2(4.,.05))+floor(pos.y*.38));
       float blind=1.-smoothstep(.83,.98,coords.y);
       c=mix(albedo*vec3(.69,.712,.65),refl,.205+rim*.24+.08*v);
       c*=.73+.27*coords.y;
-      c+=vec3(.99,.733,.47)*power*(.15+.53*v)*blind;
+      float seat=1.-smoothstep(.24,.38,coords.y);
+      float cabin=.27+.36*v+.17*coords.y+.22*exp(-abs(coords.y-.75)*27.)-.21*seat;
+      c+=vec3(.99,.759,.498)*power*cabin*blind;
     }
     if(k==13)c+=vec3(.446,.237,.117)*power;
     if(k==9)c+=.029*rim;
@@ -385,13 +388,13 @@ export function worldMaterial(uniforms) {
        c+=vec3(.109,.083,.034)*power;
      }
     }
-    if(k==19){
-     c=pigment*(.512+.85*texture2D(stonePhoto,pos.xz*.321).b)*period(vec3(.76,.794,.922),vec3(1.17),vec3(.36,.42,.57));
-    }
    }
    if(d<94.&&k!=3&&k!=4&&k!=8){
     float shadow=d<77.?shadeAt(n):0.;
     c*=vec3(1.)-shadow*(day*.39+.202*(1.-day))*vec3(1.,.93,.735);
+   }
+   if(k!=3&&k!=4&&k!=8){
+     c+=streetLight(pos,n)*(.13+.40*c+.17*pigment);
    }
    vec3 mist=period(vec3(.431,.417,.451),vec3(.732,.825,.931),vec3(.104,.144,.268));
    c=mix(c,mist,(.491+.22*day)*(1.-exp(-.0021*d)));

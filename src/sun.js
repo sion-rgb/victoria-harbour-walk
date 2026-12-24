@@ -18,7 +18,7 @@ export function sunShadows(renderer,scene,uniforms){
    m.multiplyMatrices(sun.projectionMatrix,sun.matrixWorldInverse);
    const hidden=[];
    scene.traverseVisible(o=>{
-     if(o.isMesh&&(o.name==='Sky'||o.name==='Harbour'||o.name==='Walker'||o.material.transparent||o.material.map)){
+     if(o.isMesh&&(o.name==='Sky'||o.name==='Harbour'||o.name==='Walker'||o.name==='Road vehicle'||o.material.transparent||o.material.map)){
       o.visible=false;hidden.push(o);
      }
    });

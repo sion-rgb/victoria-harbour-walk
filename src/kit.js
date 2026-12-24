@@ -121,14 +121,16 @@ export class Lights {
         vec4 p=modelViewMatrix*vec4(position,1.);
         xy=uv; col=tint.rgb;
         p.xy+=uv*tint.w;
-        p.z+=min(tint.w*.19, max(0.,-p.z-.2)*.15);
+        float before=p.z;
+        p.z+=min(tint.w*.108,max(0.,-p.z-.2)*.07);
+        p.xy*=p.z/min(-.01,before);
         gl_Position=projectionMatrix*p;
       }`,
-      fragmentShader:`uniform float day; varying vec2 xy;varying vec3 col;
+      fragmentShader:`uniform float day,night; varying vec2 xy;varying vec3 col;
       void main(){
         float d=length(xy);
         float a=(.34*exp(-4.8*d)+.87*exp(-15.*d)+.28*exp(-120.*abs(xy.y)-4.*abs(xy.x)))*(1.-smoothstep(.75,1.,d));
-        gl_FragColor=vec4(col*a*(1.-day*.96),1.);
+        gl_FragColor=vec4(col*a*(1.-day)*(.62+.38*night),1.);
       }`}));
     m.name='Halos';m.renderOrder=4;parent.add(m);return m;
   }

@@ -95,12 +95,8 @@ function landscaping(scene,mat){
  g=new Batch();
  for(let e=1274;e<1640;e+=14){
    if([1344,1358,1414,1484].includes(e))continue;
-   let n=.894*(e-1290)+484.2;
-   let b=pt(e,n,4.06);trees(g,b,rad(4.4,6.46));
-   const p=pt(e+6,n+4.93,4.06);
-   g.post(p.x,p.y,p.z,.109,4.32,0x7f8688,STEEL,.089,9,true);
-   g.post(p.x,p.y+4.32,p.z,.141,.614,0xefe8d6,LAMP,.139,12,true);
-   g.post(p.x,p.y+4.934,p.z,.195,.073,0x777781,STEEL,.171,9,true);
+   const b=pt(e,.894*(e-1290)+484.2,4.06);
+   trees(g,b,rad(4.4,6.46));
  }
  g.mesh(mat,scene,'East promenade');
 }
@@ -121,9 +117,9 @@ function sign(scene){
  panel.position.copy(pt(450.301,189.204,5.972));panel.rotation.y=1.13;scene.add(panel);
 }
 // Local axes are parallel and perpendicular to the boarding islands.
-function terminus(scene,mat){
+// Parked and moving double deckers use the same two floors and window bays.
+export function doubleDecker(mat,scene,body,name){
  const glass=19,paint=11,steel=STEEL;
- for(let [a,b,body] of [[208,476,0xb02323],[202.65,481,0xbea47d],[197.46,472,0x9c2428],[187.05,478,0xb69972],[181.85,475,0xb82829]]){
   const g=new Batch();
   function row(y,r,d,front){
     return [V(-r,y,d-.22),V(-r+.19,y,d),V(r-.19,y,d),V(r,y,d-.22),V(r,y,-front+.31),V(r-.24,y,-front),V(-r+.24,y,-front),V(-r,y,-front+.31)];
@@ -150,7 +146,7 @@ function terminus(scene,mat){
    for(let i=0;i<11;i++)g.box(k*1.262,.49+.069*i,5.02,.028,.051,1.25,0x342d34);
    g.box(k*1.259,2.265,0,.035,.049,11.36,0xc9c5bd,paint);
    g.box(k*.856,.675,-5.907,.437,.129,.092,0xffecbc,LAMP);
-   g.box(k*.94,.88,5.943,.137,.767,.086,0xad291e,paint);
+   g.box(k*.94,.88,5.943,.137,.767,.086,0xc72113,4);
    g.pole(V(k*1.14,2.34,-5.74),V(k*1.48,2.39,-6.13),.045,0x262936,0,.038,5);
    g.box(k*1.49,2.26,-6.11,.18,.38,.147,0x262731);
    for(let z of [-4.81,.41]){
@@ -158,11 +154,18 @@ function terminus(scene,mat){
      g.box(-1.291,1.393,z,.033,1.978,.062,0x242022);
    }
   }
+  for(let z=-4.73;z<=4.73;z+=.19)g.box(1.26,.716,z,.019,.017,.154,0xa69d92,steel);
+  g.box(0,1.625,5.964,2.352,.837,.07,body,paint);
+  for(let j=0;j<7;j++)g.box(0,.667+.064*j,5.97,1.19,.032,.031,0x1e2428);
   g.box(0,4.365,.74,1.781,.186,5.635,0x8d9094,steel);
   g.box(0,2.49,-5.939,2.09,.562,.033,0x151722);
   g.box(0,.535,5.975,.55,.145,.061,0xeaba43,paint);
   for(let i=0;i<15;i++)g.box((i-7)*.111,2.478,-5.966,.06,rad(.039,.198),.025,0xfa9729,4);
-  const bus=g.mesh(mat,scene,'Pier terminus');
+  return g.mesh(mat,scene,name);
+}
+function terminus(scene,mat){
+ for(let [a,b,body] of [[208,476,0xb02323],[202.65,481,0xbea47d],[197.46,472,0x9c2428],[187.05,478,0xb69972],[181.85,475,0xb82829]]){
+  const bus=doubleDecker(mat,scene,body,'Pier terminus');
   bus.position.copy(pt(.78*a+.626*b,-.626*a+.78*b,3.735));
   bus.rotation.y= .8945;
  }
