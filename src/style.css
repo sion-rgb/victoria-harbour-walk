@@ -224,3 +224,16 @@ body.picking #hint{visibility:hidden}
 @media(max-width:375px){
  #sounds button,#sounds #music{width:30px;height:28px}#sounds #mix{width:25px}
 }
+#views{position:fixed;top:calc(clamp(23px,4vh,46px) + env(safe-area-inset-top) + 68px);left:max(var(--gap),env(safe-area-inset-left));border-radius:25px;padding:4px;gap:2px;background-color:#0c19386e}
+#views button{height:34px;border-radius:22px;padding:0 12px;gap:6px;font-size:13px;font-weight:600;letter-spacing:.06em}
+#views svg{width:18px;height:18px}
+#views button[aria-pressed=true]{background:var(--gold);color:#262534}
+body.picking #views{visibility:hidden}
+@media(hover:hover){#views button[aria-pressed=false]:hover{background:#ffffff29}}
+@media(max-width:820px),(max-height:550px){
+ #views{top:calc(70px + env(safe-area-inset-top));padding:3px;gap:0}
+ #views button{font-size:12px;height:32px;padding:0 10px;gap:5px}
+ #views button[aria-pressed=false] svg{display:none}
+}
+@media(max-width:530px){body:has(#mixer:not([hidden])) #views{visibility:hidden}}
+@media(max-height:550px){#views{top:calc(59px + env(safe-area-inset-top))}}

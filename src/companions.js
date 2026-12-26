@@ -1,0 +1,148 @@
+import * as T from 'three';
+import {pairPoint as point} from './route.js';
+import {outfit,HIP,EYE,ANKLE,UPPER,LOWER} from './outfits.js';
+import {portrait} from './portrait.js';
+import {v,wardrobe,PI,tau,sin,cos,abs} from './sculpt.js';
+import {walkSurface} from './walk-surface.js';
+
+const {clamp,lerp,smoothstep}=T.MathUtils;
+const wrap=x=>Math.atan2(sin(x),cos(x));
+const reach=UPPER+LOWER;
+
+function makeWalker(parent,mat,girl){
+ const root=new T.Group(),size=girl?.963:1.023;
+ parent.add(root);root.scale.setScalar(size);
+ const suit=outfit(root,mat,girl);
+ const {head,curls}=portrait(suit.body,mat,girl);
+ head.position.set(0,EYE-HIP,.011);
+ return {root,size,girl,...suit,head,curls};
+}
+
+// A planted sole travels backwards at path speed. Only the returning foot is lifted.
+function footstep(phase,stride,walk,stair){
+ const plant=.51;
+ const back=(phase-plant)/(1-plant);
+ const f=back<=0?plant*.5-phase:plant*(smoothstep(back,0,1)-.5);
+ const airborne=back>0?sin(PI*back):0;
+ return {advance:f*stride*walk,lift:airborne*walk*(.102+stair*.11),
+   roll:walk*(airborne*cos(PI*back)*.46+.14*smoothstep(phase,.38,.52)*(1-smoothstep(phase,.51,.67)))};
+}
+
+// Analytic two-link inverse kinematics in the sagittal plane.
+function plantFoot({thigh,calf,foot},z,drop,pitch){
+ const d=clamp(Math.hypot(z,drop),.18,reach-.00001);
+ const thighPitch=Math.atan2(-z,drop)-Math.acos(clamp((d*d+UPPER*UPPER-LOWER*LOWER)/(2*d*UPPER),-1,1));
+ const knee=Math.acos(clamp((d*d-UPPER*UPPER-LOWER*LOWER)/(2*UPPER*LOWER),-1,1));
+ thigh.rotation.x=thighPitch;calf.rotation.x=knee;foot.rotation.x=pitch-thighPitch-knee;
+}
+function shadowPool(scene){
+ const mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-PI/2),
+  new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetUnits:-2,
+   vertexShader:`varying vec2 p;void main(){p=2.*uv-1.;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);}`,
+   fragmentShader:`varying vec2 p;void main(){gl_FragColor=vec4(.035,.025,.056,.54*(1.-smoothstep(.01,1.,dot(p,p))));}`}),6);
+ mesh.name='Contact shadows';mesh.frustumCulled=false;scene.add(mesh);
+ const matrix=new T.Matrix4();
+ return {mesh,add(x,y,z,yaw,w,h){
+  matrix.makeRotationY(yaw).scale(v(w,1,h)).setPosition(x,y+.015,z);
+  mesh.setMatrixAt(mesh.count++,matrix);
+ }};
+}
+
+export function companions(scene,models,uniforms){
+ const world=walkSurface(scene,models),mat=wardrobe(uniforms);
+ const rig=new T.Group();scene.add(rig);
+ const cast=[makeWalker(rig,mat,false),makeWalker(rig,mat,true)];
+ const shadows=shadowPool(scene);
+ let prev=-100,theta=0,follow=0,activity=0,focusY=0,zoom=0,clearance=10,phase=0;
+ function hide(){
+  rig.visible=shadows.mesh.visible=false;prev=-100;activity=0;
+ }
+ function frame(camera,s,time,dt,offset,elevation,reset){
+  const p=point(s),d=point(s+1.16).sub(point(s-1.16));
+  const step=s-prev,jump=reset||abs(step)>.85;
+  const tangent=Math.atan2(d.x,d.z),stair=smoothstep(abs(d.y),.13,.68);
+  const change=(rate)=>jump?1:1-Math.exp(-dt*rate);
+  theta+=wrap(tangent-theta)*change(11);
+  follow+=wrap(theta-follow)*change(5.9);
+  let speed=dt>0?abs(step)/dt:0;
+  if(abs(step)>.85){activity=0;phase=0;speed=0}
+  else phase+=step/lerp(1.33,.81,stair);
+  activity=lerp(activity,Math.min(1,speed*1.85),change(15));
+  if(activity<.001)activity=0;
+  prev=s;
+  const X=cos(theta),Z=sin(theta);
+  rig.visible=shadows.mesh.visible=true;
+  shadows.mesh.count=0;
+  world.prepare(p);
+  let floor=0;
+  for(const actor of cast){
+   const {girl,root,body,arms,legs,head,curls,pleats,size}=actor,side=girl?-1:1;
+   const stride=lerp(1.33,.81,stair)*(girl?.974:1.025);
+   const gait=phase/(girl?.974:1.025)+(girl?.315:0),cycle=gait*tau;
+   const sway=.016*activity*sin(cycle);
+   const lane=side*(.346-.039*stair)+sway,lead=girl?-.058:.039;
+   const x=p.x+lane*X+lead*Z,z=p.z-lane*Z+lead*X;
+   const base=world.level(x,z,p.y);
+   const ground=abs(base-p.y)>.405?p.y:base;
+   floor+=ground*.5;
+   const targets=[];
+   let pelvis=ground+(ANKLE+reach-.004)*size;
+   for(let i=0;i<2;i++){
+    const leg=legs[i],track=leg.thigh.position.x*size;
+    const sample=footstep(T.MathUtils.euclideanModulo(gait+i*.5,1),stride,activity,stair);
+    const advance=sample.advance+(i?-.024:.024)*(1-activity);
+    const fx=x+advance*Z+track*X,fz=z+advance*X-track*Z;
+    const reference=point(s+advance+lead).y+ground-p.y;
+    let y=world.level(fx,fz,reference);
+    if(abs(y-reference)>.205)y=reference;
+    const ankle=y+.006+(ANKLE+sample.lift+.062*abs(sample.roll))*size;
+    pelvis=Math.min(pelvis,ankle+Math.sqrt((reach*size)**2-advance**2)-.003);
+    targets.push({ankle,advance,pitch:sample.roll});
+    const alpha=1-.65*sample.lift/.22;
+    shadows.add(fx+.036*Z,y,fz+.036*X,theta,.236*alpha,.42*alpha);
+   }
+   root.position.set(x,pelvis,z);root.rotation.y=theta;
+   for(let i=0;i<2;i++){
+    const target=targets[i];
+    plantFoot(legs[i],target.advance/size,(pelvis-target.ankle)/size,target.pitch);
+    const swing=(i?-1:1)*cos(cycle)*activity;
+    arms[i].upper.rotation.set(.04+.36*swing,0,(i?1:-1)*(.098+.024*activity));
+    arms[i].lower.rotation.x=-.154-.136*Math.max(0,-swing);
+   }
+   const breath=sin(time*2.14+side);
+   body.rotation.set(.019+.036*activity+.052*stair,.077*cos(cycle)*activity,-.017*sin(cycle)*activity+.006*breath);
+   body.position.y=.0035*breath;
+   // Staggered glances and a small lag in the longer locks keep the pair independent.
+   const glance=smoothstep(sin(time*.73+side*.44),.63,.98);
+   head.rotation.set(.018*breath-.026*activity+.093*stair,-side*(.048+.33*glance)+.032*sin(time*.63),.018*side+.01*sin(cycle)*activity);
+   if(curls){
+    curls.rotation.set(.065+.04*cos(cycle*2-.9)*activity,-head.rotation.y*.76,.066*sin(cycle-.5)*activity);
+    pleats.rotation.set(.015*activity,.072*sin(cycle)*activity,.025*sin(cycle-.33)*activity);
+    pleats.scale.z=.79+.054*activity;
+   }
+   shadows.add(x,ground,z,theta,.78,.82);
+  }
+  shadows.mesh.instanceMatrix.needsUpdate=true;
+  // The orbit follows the path tangent, independent of the first-person landmark framing.
+  const narrow=1-smoothstep(camera.aspect,.5,1.19);
+  const short=innerHeight<535;
+  const yaw=follow+PI+offset;
+  const dist=lerp(3.12,3.96,narrow)+(short?.32:0);
+  const h=lerp(.925,.63,narrow)-(short?.115:0);
+  focusY=lerp(focusY,floor+h,change(14));
+  const focus=v(p.x,focusY,p.z);
+  const front=cos(offset)<-.62;
+  const desired=dist-(front?.12:0);
+  zoom=lerp(zoom,desired,change(8));
+  const tilt=clamp(.212+stair*.164+narrow*.056-elevation,.026,.99);
+  const arm=v(sin(yaw)*cos(tilt),sin(tilt),cos(yaw)*cos(tilt));
+  const limit=world.clearance(focus,focus.clone().addScaledVector(arm,zoom));
+  clearance=Math.min(limit,lerp(clearance,limit,change(5)));
+  const span=Math.max(1.2,Math.min(zoom,clearance));
+  camera.position.copy(focus).addScaledVector(arm,span);
+  camera.rotation.set(-tilt,yaw,0,'YXZ');
+  return {angle:yaw,targets:cast,span,activity,heading:theta};
+ }
+ hide();
+ return {frame,hide};
+}

@@ -10,6 +10,7 @@ import {promenadeLights} from './lamps.js';
 import {quayside} from './quayside.js';
 import {avenue} from './avenue.js';
 import {traffic} from './boats.js';
+import {companions} from './companions.js';
 import {visitors} from './visitors.js';
 import {roadTraffic} from './traffic.js';
 import {groundSampler} from './ground.js';
@@ -19,7 +20,14 @@ import {harbourAudio} from './audio.js';
 const $=id=>document.getElementById(id), canvas=$('world'),clamp=T.MathUtils.clamp;
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 const metres=p=>p;
-const framing=()=>framingAt(s,camera.aspect);
+const angles=[...document.querySelectorAll('[data-view]')];
+function framing(){
+ if(view==='first')return framingAt(s,camera.aspect);
+ if(view==='front')return [Math.PI+.04,0];
+ const pier=1-T.MathUtils.smoothstep(Math.abs(s-trip[13][2]),2,17);
+ const entrance=T.MathUtils.smoothstep(s,length-11,length-2);
+ return [.26+.36*pier+.67*entrance,0];
+}
 const views={0:['YbAlb5JxVBGJ49JHeiXsRA',231.2,7.7],1:['YbAlb5JxVBGJ49JHeiXsRA',288.35,9],2:['YbAlb5JxVBGJ49JHeiXsRA',250.44,8.9],4:['YbAlb5JxVBGJ49JHeiXsRA',217,13],5:['v0zPDrU7pSVq7ycguxMN6w',332.55,22.81],6:['03kX44eqEJmsRsLc-VnegA',14.11,15.5],7:['03kX44eqEJmsRsLc-VnegA',315.29,25.52],8:['PmEV5-A_oaTdT_o6c-CQAw',273.71,-2.38],11:['i8LesrxlA4XmzksdB4cTwA',16.08,7.02],12:['oWFu9lcmqgsQ8FDOqps0nA',332.7,3.47],13:['oWFu9lcmqgsQ8FDOqps0nA',283,-4]};
 let guided=true;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
@@ -27,6 +35,8 @@ const scene=new T.Scene(),skyline=new T.Scene(),camera=new T.PerspectiveCamera(5
 scene.add(skyline);
 const uniforms={vehicles:{value:Array.from({length:8},()=>new T.Vector4())},day:{value:1},night:{value:0},clock:{value:0},noiseMap:{value:texture()},leaves:{value:leafTexture()}};
 const params=new URLSearchParams(location.search);
+let view=angles.find(b=>b.dataset.view===params.get('view'))?.dataset.view||'pair';
+let pair,following=null,cameraCut=true;
 const firstStop=trip[Number(params.get('stop'))-1]||trip[13];
 let mode=Math.max(0,['day','dusk','night'].indexOf(params.get('time')));
 uniforms.day.value=Number(mode===0);
@@ -82,12 +92,28 @@ function togglePlay(){
  pace=0;seek=0;playState(!auto);
  if(auto)enterSoundscape(mode);
 }
-function home(snap=false){guided=true;[targetLook,targetPitch]=framing();look=Math.atan2(Math.sin(look),Math.cos(look));if(snap===true){look=targetLook;pitch=targetPitch}start()}
+function home(snap=false){
+ guided=true;[targetLook,targetPitch]=framing();
+ const delta=look-targetLook;
+ look=targetLook+Math.atan2(Math.sin(delta),Math.cos(delta));
+ if(snap===true){look=targetLook;pitch=targetPitch;cameraCut=true}
+ start();
+}
+function project(){
+ const aspect=camera.aspect;
+ camera.fov=view==='first'?clamp(60+Math.max(0,1.4-aspect)*17,55,79):58+Math.max(0,1-aspect)*5;
+ camera.updateProjectionMatrix();
+}
+function switchView(next){
+ view=next;
+ angles.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
+ project();home(true);
+}
 function stopMotion(){
  keys.clear();drag=null;walkButton=null;manual=pace=seek=0;
 }
 function turn(x,y){
- guided=false;targetLook+=x;targetPitch=clamp(targetPitch+y,-1.13,1.254);start();
+ guided=false;targetLook+=x;targetPitch=view==='first'?clamp(targetPitch+y,-1.13,1.254):clamp(targetPitch+y,-.67,.14);start();
 }
 function bind(){
  $('total').textContent=' / '+Math.round(metres(length));
@@ -114,6 +140,10 @@ function bind(){
    setMode(i);
    enterSoundscape(i);
  });
+ for(const b of angles){
+   b.setAttribute('aria-pressed',String(b.dataset.view===view));
+   b.onclick=()=>switchView(b.dataset.view);
+ }
  play.onclick=togglePlay;
  range.addEventListener('input',()=>goTo(+range.value));
  $('compass').onclick=home;
@@ -153,6 +183,10 @@ function bind(){
  }
  window.addEventListener('keydown',e=>{
     if(dialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.code==='KeyV'){
+      if(!e.repeat)switchView(angles[(angles.findIndex(b=>b.dataset.view===view)+1)%angles.length].dataset.view);
+      return;
+    }
     if(e.code==='Escape'){toggleStops(false);return}
     if(e.target.closest('#sounds')&&(e.code==='Space'||e.code.startsWith('Arrow')))return;
     if(e.target===range&&e.code.startsWith('Arrow'))return;
@@ -177,7 +211,7 @@ function update(dt){
  const rot=input('KeyA','ArrowLeft')-input('KeyD','ArrowRight');
  if(rot)turn(dt*rot*1.15,0);
  const damp=1-Math.exp(-dt*10.5);
- pace+=((walk?walk*2.54:auto?1.38:0)-pace)*damp;
+ pace+=((walk?walk*(view==='first'?2.54:1.84):auto?1.38:0)-pace)*damp;
  if(Math.abs(pace)<.002)pace=0;
  if(Math.abs(seek)<.004)seek=0;
  let inc=dt*pace+seek*damp;seek*=1-damp;
@@ -193,12 +227,19 @@ function update(dt){
  uniforms.day.value+=((mode===0?1:0)-uniforms.day.value)*t;
  uniforms.night.value+=((mode===2?1:0)-uniforms.night.value)*t;
  time+=dt*(reduce.matches?.22:1);uniforms.clock.value=time;
- const swing=reduce.matches?0:Math.min(Math.abs(pace),1);
- const off=Math.sin(s*4.74)*.016*swing;
- const angle=look;
- camera.position.copy(point(s));camera.position.x+=off;
- camera.position.y+=1.695+Math.sin(s*9.48)*.014*swing;
- camera.rotation.set(pitch,angle,-off*.066,'YXZ');
+ let angle=look;
+ if(view==='first'){
+   if(following){pair.hide();following=null}
+   const swing=reduce.matches?0:Math.min(Math.abs(pace),1);
+   const off=Math.sin(s*4.74)*.016*swing;
+   camera.position.copy(point(s));camera.position.x+=off;
+   camera.position.y+=1.695+Math.sin(s*9.48)*.014*swing;
+   camera.rotation.set(pitch,angle,-off*.066,'YXZ');
+ }else{
+   following=pair.frame(camera,s,time,dt,look,pitch,cameraCut);
+   angle=following.angle;
+ }
+ cameraCut=false;
  const nd='rotate('+(90+angle*180/Math.PI)+' 40 40)';
  if(prevView!==nd){$('needle').setAttribute('transform',nd);prevView=nd}
 }
@@ -215,6 +256,7 @@ async function boot(){
  const ships=traffic(skyline,world,uniforms,water);
  const models=await survey(scene,skyline,uniforms,(n,total)=>{$('loading').querySelector('small').textContent='載入海旁三維地圖　'+Math.round(n*100/total)+'%'});
  const height=groundSampler(models);
+ pair=companions(scene,models,uniforms);
  const crowds=visitors(scene,world,height);
  const cars=roadTraffic(scene,world,uniforms,height);
  function resize(){
@@ -222,18 +264,19 @@ async function boot(){
 
    const dpr=Math.min(devicePixelRatio,aspect<1?1.6:1.55,Math.sqrt(3456000/(w*h)));
    renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
-   camera.aspect=aspect;camera.fov=clamp(60+Math.max(0,1.4-aspect)*17,55,79);
-   camera.updateProjectionMatrix();water.resize(w*dpr,h*dpr);
+   camera.aspect=aspect;cameraCut=true;project();water.resize(w*dpr,h*dpr);
  }
  resize();[look,pitch]=[targetLook,targetPitch]=framing();addEventListener('resize',resize);bind();
  function frame(now){
    let dt=last?Math.min(.095,(now-last)/1000):1/60;last=now;
-   update(dt);ships(time);crowds(s,camera.position,time);cars(camera.position,time);cull(models,camera);details(1378-camera.position.z);shadows(camera);
+   update(dt);ships(time);crowds(s,camera.position,time,following?.targets);cars(camera.position,time);cull(models,camera);details(1378-camera.position.z);shadows(camera);
    renderer.info.reset();
    water.render();renderer.render(scene,camera);
    if(tick++%8===0){
     const {memory,render}=renderer.info;
-    window.__THREE_GAME_DIAGNOSTICS__={renderer:{calls:render.calls,triangles:render.triangles,geometries:memory.geometries,textures:memory.textures,programs:renderer.info.programs.length,dpr:renderer.getPixelRatio()},models:models.length,point:camera.position.toArray(),walk:s,view:[look,pitch],clock:time,mode};
+    window.__THREE_GAME_DIAGNOSTICS__={renderer:{calls:render.calls,triangles:render.triangles,geometries:memory.geometries,textures:memory.textures,programs:renderer.info.programs.length,dpr:renderer.getPixelRatio()},models:models.length,point:camera.position.toArray(),walk:s,view:[look,pitch],clock:time,mode,
+     perspective:view,party:following?.targets.map(a=>({hip:a.root.position.toArray(),thigh:a.legs[0].thigh.rotation.x,knee:a.legs[0].calf.rotation.x}))||[],
+     cameraDistance:following?.span,stride:following?.activity,heading:following?.heading};
    }
    requestAnimationFrame(frame);
  }

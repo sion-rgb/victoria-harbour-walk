@@ -60,6 +60,26 @@ export function point(s){
  let f=(s-distances[i-1])/(distances[i]-distances[i-1]);
  return vertices[i-1].clone().lerp(vertices[i],T.MathUtils.clamp(f,0,1));
 }
+// Offset the two-person lane around the museum planters, benches and stair rails.
+// Stations and the first-person view keep their original distances along the route.
+export function pairPoint(s){
+ const p=point(s);
+ const ease=(a,b,c,d)=>T.MathUtils.smoothstep(s,a,b)*(1-T.MathUtils.smoothstep(s,c,d));
+ if(s>1198&&s<1245){
+   // A rounded turn on the open side of the Space Museum forecourt.
+   const turn=s-trip[10][2];
+   p.x-=2.6*ease(1199,1211,1226,1245)+3.8*ease(1199,1211,trip[10][2]-2.7,trip[10][2]+2.7);
+   if(Math.abs(turn)<2.7)p.z=point(trip[10][2]-2.7).z+1.72*Math.cos(turn*Math.PI/5.4);
+ }
+ const offset=-1.45*ease(1294,1304,1317,1330)+.58*ease(1350,1357,1361,1367)
+    +1.09*ease(1503,1517,1527,1546)+.36*ease(1558,1563,1576,1581);
+ if(offset){
+   const d=point(s+1.7).sub(point(s-1.7));
+   const k=offset/Math.hypot(d.x,d.z);
+   p.x-=d.z*k;p.z+=d.x*k;
+ }
+ return p;
+}
 export function framingAt(s,aspect){
  let i=1;while(i<guide.length-1&&guide[i][2]<s)i++;
  let a=guide[i-1],b=guide[i],f=T.MathUtils.smootherstep(s,a[2],b[2]);

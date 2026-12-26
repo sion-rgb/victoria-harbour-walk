@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 const file=process.argv[2]||'dist/Victoria-Harbour.html';
 const url=file.startsWith('https://')?new URL(file):pathToFileURL(file);
+url.searchParams.set('view','first'); // Land-only analysis uses the landmark camera.
 url.searchParams.set('time','night');
 url.searchParams.set('stop','1');
 const b=await chromium.launch({channel:'chrome'});

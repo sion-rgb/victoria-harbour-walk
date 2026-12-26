@@ -9,7 +9,7 @@ try {
  const p=await browser.newPage({offline:true,viewport:{width:952,height:542},reducedMotion:'reduce'});
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- await p.goto(pathToFileURL(process.argv[2]||'dist/Victoria-Harbour.html').href);
+ await p.goto(pathToFileURL(process.argv[2]||'dist/Victoria-Harbour.html').href+'?view=first');
  await p.locator('#loading').waitFor({state:'hidden'});
  const missing=[];
  for(const [stop,mode,yaw,pitch] of [[0,0,2.30,.04],[0,1,2.30,.04],[8,2,2.07,.035]]){

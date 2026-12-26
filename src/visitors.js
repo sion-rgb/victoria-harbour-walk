@@ -185,9 +185,14 @@ export function visitors(scene,material,height){
    matrix.makeScale(.88,1,1.04);matrix.setPosition(p.x,p.y+.032,p.z);
    shade.setMatrixAt(shade.count++,matrix);
  };
- const range=compact?65:94;
- return (s,eye,t)=>{
+ const range=compact?65:94,axis=V();
+ return (s,eye,t,party)=>{
    shade.count=0;
+   let span=0;
+   if(party){
+     axis.lerpVectors(party[0].root.position,party[1].root.position,.5).sub(eye);
+     axis.y=0;span=axis.length();axis.normalize();
+   }
    for(const [at,g] of casts)g.visible=Math.abs(s-at)<(compact?120:175);
    for(const p of people)if(p.distanceToSquared(eye)<1800)shadow(p);
    for(const {m,phase,route} of walkers){
@@ -198,7 +203,17 @@ export function visitors(scene,material,height){
      // At a U-turn, give the viewer room to pass instead of clipping the lens.
      const dx=m.position.x-eye.x,dz=m.position.z-eye.z;
      const gap=Math.hypot(dx,dz);
-     if(gap<.94&&gap>.001&&Math.abs(m.position.y+1.69-eye.y)<.65){
+     if(party&&gap<7&&Math.abs(m.position.y+1-party[0].root.position.y)<.68){
+       // Leave room for both walkers and keep the space between the lens and them clear.
+       const depth=dx*axis.x+dz*axis.z;
+       const side=dx*axis.z-dz*axis.x;
+       const outside=Math.max(-depth,depth-span,0);
+       const radius=1.06*(1-T.MathUtils.smoothstep(outside,.05,1.55));
+       if(Math.abs(side)<radius){
+         const move=Math.sign(side||1)*radius-side;
+         m.position.x+=axis.z*move;m.position.z-=axis.x*move;
+       }
+     }else if(gap<.94&&gap>.001&&Math.abs(m.position.y+1.69-eye.y)<.65){
        const k=(.94-gap)/gap;
        m.position.x+=dx*k;m.position.z+=dz*k;
      }

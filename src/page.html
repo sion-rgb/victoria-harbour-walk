@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="theme-color" content="#17223f">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%2317223f%22%2F%3E%3Cpath%20fill%3D%22%23ffdfa2%22%20d%3D%22M15%203q5%206%206%2015H12ZM10%208%205%2018h5Zm12%202%201%208h5ZM3%2020q13%202%2026%200l-4%205H7Z%22%2F%3E%3Cpath%20d%3D%22M6%2028q5-2%2010%200t10%200%22%20fill%3D%22none%22%20stroke%3D%22%23ffdfa2%22%20stroke-width%3D%221.4%22%2F%3E%3C%2Fsvg%3E">
-<title>維港漫步 · 天星碼頭與尖東海旁 V3.3</title>
+<title>維港漫步 · 天星碼頭與尖東海旁 V3.4</title>
 <style>/*style*/</style>
 </head>
 <body>
@@ -65,6 +65,11 @@
   <button id="full" class="round glass" title="全螢幕" aria-label="全螢幕"><svg><use href="#expand"/></svg></button>
  </nav>
 </header>
+<nav id="views" class="glass" aria-label="觀看角度">
+ <button data-view="pair" title="跟隨兩人同行 (V)"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="8.5" cy="8" r="3.5"/><path d="M2.5 20v-1.5a6 6 0 0 1 12 0V20M15 5a3.5 3.5 0 0 1 0 6.5M17 13.5c2.9.5 4.5 2.5 4.5 5V20"/></svg>第三身</button>
+ <button data-view="front" title="從正面看兩人同行 (V)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4"/><circle cx="12" cy="9.3" r="3.3"/><path d="M6.8 18a5.3 5.3 0 0 1 10.4 0"/></svg>正面</button>
+ <button data-view="first" title="第一身導覽 (V)"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M1 12Q12-3.5 23 12 12 27.5 1 12Z"/><circle cx="12" cy="12" r="3.6"/></svg>第一身</button>
+</nav>
 <main>
  <div id="tour">
   <button id="location" aria-expanded="false" aria-controls="stops" title="選擇沿途景點">
@@ -108,6 +113,7 @@
  <div class="kicker">HARBOUR WALK</div><h2>漫步指南</h2>
  <dl>
  <div><dt>前後步行</dt><dd class="desktop">W / S　或　↑ / ↓</dd><dd class="mobile">按住上下箭嘴</dd></div>
+ <div><dt>切換視角</dt><dd class="desktop">V　或　左上角視角鍵</dd><dd class="mobile">輕觸左上角視角鍵</dd></div>
  <div><dt>環視四周</dt><dd class="desktop">拖曳畫面　或　← / →</dd><dd class="mobile">滑動畫面</dd></div>
  <div><dt>自動漫步或暫停</dt><dd class="desktop">空白鍵　或　播放鍵</dd><dd class="mobile">輕觸播放鍵</dd></div>
  <div><dt>前往景點</dt><dd>選擇地名或拖動進度條</dd></div>
@@ -115,7 +121,7 @@
  <div><dt>回正視角</dt><dd>按指南針</dd></div>
  </dl>
  <p>首次按「自動漫步」或選擇時段會播放配樂。日間、黃昏和夜晚各有一首樂曲，切換時段會自動換曲。手動關閉後，按音符可重新播放。</p>
- <p>開場位於鐘樓旁的海濱觀景台，向前可沿樓梯前往碼頭。按左下地名可選擇全部 15 站，選「尖東海旁」可從頭出發。漫步時鏡頭會轉向沿途地標。拖曳後可以自由環視，按指南針恢復導覽。場景載入地政總署三維模型。窗燈、街燈、行人和車流均為模擬，沿途設施及水面效果經簡化。按地圖圖示可到 Google 查看附近實景或地圖。</p>
+ <p>開場位於鐘樓旁的海濱觀景台，向前可沿樓梯前往碼頭。按左下地名可選擇全部 15 站，選「尖東海旁」可從頭出發。「第三身」從後方跟隨兩人，「正面」從前方看兩人同行，「第一身」會自動轉向沿途地標。拖曳可自由環視，按指南針回正。場景載入地政總署三維模型。窗燈、街燈、行人和車流均為模擬，沿途設施及水面效果經簡化。按地圖圖示可到 Google 查看附近實景或地圖。</p>
  <p><a id="mapLink" target="_blank" rel="noopener"></a></p>
  <details><summary>三維地圖、實景照片與授權</summary>
  <p>三維地圖資料由香港特別行政區政府地政總署經<a href="https://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1671676915450_88604&amp;lang=tc" target="_blank" rel="noopener">空間數據共享平台</a>提供，取自可視化三維地圖（單體化模型），並按網頁顯示需要轉換及壓縮。政府及有關機構擁有資料的知識產權。<a href="https://portal.csdi.gov.hk/csdi-webpage/doc/TNC" target="_blank" rel="noopener">使用條款</a></p>
