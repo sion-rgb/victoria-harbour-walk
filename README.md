@@ -1,6 +1,10 @@
-# 維港漫步 · 尖東海旁與天星碼頭 V3.4
+# 維港漫步 · 尖東海旁與天星碼頭 V3.5
 
-用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V3.4.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
+**手機開啟**　[一般模式](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=14&time=dusk)　·　[省記憶體模式](https://sion-rgb.github.io/victoria-harbour-walk/?lite=1&view=front&stop=14&time=dusk)
+
+網上版會按裝置分批載入模型，開始播放時才下載所選配樂。手機採用較小的貼圖和繪圖緩衝區。若頁面曾經意外關閉，可在網址加上 `lite=1`，以較低解像度顯示並停用近距離貼圖升級。開啟期間只在目前分頁暫存載入時間，若上次啟動被中斷，短時間內再次載入會嘗試使用省記憶體模式。
+
+**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V3.5.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
 
 [天星碼頭雙人同行](https://sion-rgb.github.io/victoria-harbour-walk/?view=pair&stop=14)　·　[正面看兩人漫步星光大道](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=9&time=dusk)　·　[由尖東開始夜遊](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=1)　·　[在九龍香格里拉看車流](https://sion-rgb.github.io/victoria-harbour-walk/?view=first&time=night&stop=4)　·　[星光大道夜景](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=9)
 
@@ -48,21 +52,26 @@
 
 ## 在本機建置
 
-安裝 Node.js 22 或以上版本，在解壓後的資料夾執行
+安裝 Node.js 22.14 或以上版本，在解壓後的資料夾執行
 
 ```powershell
 npm.cmd ci
 npm.cmd run build
 ```
 
-輸出為 `dist/Victoria-Harbour.html`。這個檔案可單獨複製及改名。已安裝 Chrome 時可執行 `npm.cmd test`，以 Playwright 檢查離線啟動、步行、15 個地點、光線及模擬觸控。`node tools/check-pair.mjs` 檢查雙人步行、視角切換、各站落腳位置和手機操作。`node tools/check-audio.mjs` 會核對三首配樂的檔案雜湊、循環長度、切換與靜音，以及音樂和海浪聲的實際輸出。`node tools/check-horizon.mjs` 會檢查尖東日景、黃昏及星光大道夜景有否出現大片空白或水平拉線。`node tools/check-night.mjs` 以固定鏡頭檢查夜景連結、陸上車流和行人有否移動。另可用 `node check-route.mjs` 檢查手工補建的欄杆等物件有否與步線相交。
+離線版輸出為 `dist/Victoria-Harbour.html`。這個檔案可單獨複製及改名。已安裝 Chrome 時可執行 `npm.cmd test`，以 Playwright 檢查離線啟動、步行、15 個地點、光線及模擬觸控。`node tools/check-pair.mjs` 檢查雙人步行、視角切換、各站落腳位置和手機操作。`node tools/check-audio.mjs` 會核對三首配樂的檔案雜湊、循環長度、切換與靜音，以及音樂和海浪聲的實際輸出。`node tools/check-horizon.mjs` 會檢查尖東日景、黃昏及星光大道夜景有否出現大片空白或水平拉線。`node tools/check-night.mjs` 以固定鏡頭檢查夜景連結、陸上車流和行人有否移動。另可用 `node check-route.mjs` 檢查手工補建的欄杆等物件有否與步線相交。
 
+### 建置網上版
+
+執行 `npm.cmd run build:site` 會建立網上版入口 `index.html` 及 `mobile/` 資源包。發布時須保留同一目錄下的 `src/land/`、`src/music/`、`src/*.jpg` 和 `src/sky.hdr`。網上版經 HTTP 或 HTTPS 開啟。從本機伺服器預覽時，可執行 `node tools/check-mobile.mjs http://127.0.0.1:8000/` 檢查手機版連結、轉屏、15 站及載入失敗後重試。測試使用 Playwright WebKit，亦可指定 `WEBKIT_EXECUTABLE` 或加上 `--chrome`。模擬測試不涵蓋實機的記憶體限制。
+
+- `tools/mobile-assets.mjs` 預先縮小材質，並從大型街道圖層剔除步道顯示範圍外的遠處設施。189 組地圖模型以二進位檔案分批讀取。`src/assets.js` 負責裝置設定及重試。
 - `src/route.js` 定義步線和鏡頭，座標依香港 1980 方格網，東距減 835000，北距減 817000，高程採主水平基準，以米為單位。
 - `src/companions.js` 和 `src/walk-surface.js` 控制同行、膝關節、落腳和跟拍。`src/sculpt.js`、`src/portrait.js`、`src/outfits.js` 和 `src/faces.bin` 提供角色網格和材質。
 - `src/survey.js` 讀取 `src/land` 內的 189 個模型包，建立幾何、材質及分區顯示，接近地標時另行解碼較精細的外牆圖像。
 - `src/quayside.js`、`src/avenue.js` 和 `src/boats.js` 提供沿路細節、碼頭指示、巴士及船隻。`src/atmosphere.js`、`src/sun.js` 及 `src/shading.js` 處理光影和倒影。
 - `src/lamps.js` 和 `src/windows.js` 處理街燈的照明範圍和不同建築的夜間燈光。`src/visitors.js` 和 `src/traffic.js` 讓行人與車輛沿各自的路線移動，並透過 `src/ground.js` 讀取地形高度。
-- 建置時已包括全部轉換後的三維資料，毋須再下載原始地圖。另附 `tools/pack.mjs` 供參考，如要另行轉換，需安裝 Sharp 並以 Node.js 22.14+ 從已解壓地圖的目錄執行。輸入結構為 `4D/BUILDING/物件編號/物件編號.gltf` 等，可用 `LAND_OUTPUT` 環境變數指定輸出目錄。
+- 建置時已包括全部轉換後的三維資料，毋須再下載原始地圖。另附 `tools/pack.mjs` 供參考，如要另行轉換，需以 Node.js 22.14+ 從已解壓地圖的目錄執行。輸入結構為 `4D/BUILDING/物件編號/物件編號.gltf` 等，可用 `LAND_OUTPUT` 環境變數指定輸出目錄。
 
 ## 三維地圖資料及權屬
 

@@ -1,11 +1,12 @@
 import * as T from 'three';
+import {compact,lite} from './assets.js';
 import {rng,TAU} from './kit.js';
 
 // A continuous, distant shoreline for bearings outside the three harbour photos.
 // R = facade shade, G = colour temperature, B = window emission, A = coverage.
 // Build once. Paint through the longitude seam so that the texture is periodic.
 export function horizon(){
- const width=8192,height=320,pixels=new Uint8Array(width*height*4);
+ const width=lite?2048:compact?4096:8192,height=320,pixels=new Uint8Array(width*height*4);
  const rand=rng(238771);
  const write=(x,y,r,g,b)=>{
    const k=4*((x&(width-1))+y*width);

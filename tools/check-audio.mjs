@@ -54,7 +54,10 @@ async function open(mobile){
  await page.addInitScript(observe);
  page.on('pageerror',e=>errors.push(e.message.slice(0,180)));
  page.on('request',r=>{
-  if(/^https?:/.test(r.url())&&r.resourceType()!=='document')errors.push(r.url().slice(0,120));
+  if(!/^https?:/.test(r.url()))return;
+  const file=new URL(r.url());
+  if(url.protocol==='file:'||file.origin!==url.origin||
+     (r.resourceType()!=='document'&&!/\/(src|mobile)\//.test(file.pathname)))errors.push(r.url().slice(0,120));
  });
  const target=new URL(url);
  target.searchParams.set('time',mobile?'night':'day');

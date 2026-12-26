@@ -2,7 +2,8 @@ import * as T from 'three';
 import {common} from './atmosphere.js';
 import {streetShader} from './lamps.js';
 import {nightWindows,profile} from './windows.js';
-import {compact} from './kit.js';
+import {gunzipSync} from 'three/addons/libs/fflate.module.js';
+import {compact,lite,phoneAssets,land,binary} from './assets.js';
 
 // Native Hong Kong 1980 Grid. x is north minus 817000, z is east minus 835000.
 // One unit is one metre. The origin for vertical coordinates is the simulated waterline.
@@ -127,20 +128,28 @@ void main(){
  c=mix(c,fog,1.-exp(-max(dist-14.,0.)*.000755));
  gl_FragColor=vec4(c,1.);
 }`;
-async function surface(bytes,rep,w,h,quality){
- const blob=new Blob([bytes],{type:'image/webp'});
+async function surface(blob,rep,w,h,quality){
  const settings={imageOrientation:'none',premultiplyAlpha:'none',colorSpaceConversion:'none'};
- if(quality<1&&w>580){
+ if(quality<1){
    settings.resizeWidth=Math.round(w*quality);settings.resizeHeight=Math.round(h*quality);
    settings.resizeQuality='high';
  }
- const data=await createImageBitmap(blob,settings);
+ let data=await createImageBitmap(blob,settings);
+ // Some mobile decoders accept resize options but still return the full atlas.
+ if(settings.resizeWidth&&(data.width!==settings.resizeWidth||data.height!==settings.resizeHeight)){
+   const canvas=document.createElement('canvas');
+   canvas.width=settings.resizeWidth;canvas.height=settings.resizeHeight;
+   canvas.getContext('2d').drawImage(data,0,0,canvas.width,canvas.height);
+   data.close();data=await createImageBitmap(canvas);
+   canvas.width=canvas.height=0;
+ }
  const t=new T.Texture(data);t.flipY=false;t.anisotropy=compact?2:4;
  if(rep)t.wrapS=t.wrapT=T.RepeatWrapping;
  t.needsUpdate=true;
  return t;
 }
 async function decode(bytes){
+ if(typeof DecompressionStream==='undefined')return gunzipSync(bytes).buffer;
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
  return new Response(stream).arrayBuffer();
 }
@@ -191,7 +200,7 @@ function detail(model,near){
      if(full){m.uniforms.atlas.value=low;full.dispose();full.image.close();layer.full=null}
      continue;
    }
-   if(full||pending||jobs>=3||layer.failed)continue;
+   if(full||pending||jobs>=(compact?1:3)||layer.failed)continue;
    jobs++;layer.pending=true;
    decodeHigh().then(t=>{
      if(model.near){layer.full=t;m.uniforms.atlas.value=t}
@@ -205,7 +214,7 @@ export function cull(models,camera){
    const {group,box,limit}=model;
    const distance=box.distanceToPoint(p);
    group.visible=distance<(limit||680);
-   if(model.layers.length)detail(model,distance<(model.near?155:123));
+   if(model.layers.length)detail(model,distance<(compact?(model.near?106:82):(model.near?155:123)));
    if(!limit||!group.visible)continue;
    for(const mesh of group.children){
      const sphere=mesh.geometry.boundingSphere;
@@ -214,28 +223,35 @@ export function cull(models,camera){
  }
 }
 export async function survey(scene,skyline,uniforms,progress){
- const entries=Array.from(document.querySelectorAll('script.hk-model'));
+ const entries=land?(phoneAssets?land.phone:land.full):Array.from(document.querySelectorAll('script.hk-model'));
+ const total=land?land.full.length:entries.length;
  let active=0,loaded=0;
  const groups=[];
- async function load(block){
+ function inline(block){
    let raw=block.textContent.trim();let bytes;
    if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(raw);
    else{const s=atob(raw);bytes=new Uint8Array(s.length);for(let i=0;i<s.length;i++)bytes[i]=s.charCodeAt(i)}
-   block.remove();
-   const size=new DataView(bytes.buffer).getUint32(0,true);
+   block.textContent='';block.remove();
+   return bytes;
+ }
+ async function load(bytes){
+   const size=new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true);
    const meta=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+size)));
    const group=new T.Group();group.name=meta.tile+' / '+meta.id;
    const type=meta.id[0], pier=meta.id.startsWith('B35419');
    const reflect=pier||/^B(35426|35457|35464|35515|35606|35763|35976|36052|36056)/.test(meta.id);
    const layers=[];
-   const quality=compact?(pier?.73:.51):1;
+   const quality=compact&&!phoneAssets?(pier?.65:.45):1;
    const limit=/^I(35250|36000)/.test(meta.id)?179:type==='G'?164:type==='V'?126:0;
    const box=new T.Box3(new T.Vector3(meta.lo[1],meta.lo[2],meta.lo[0]),new T.Vector3(meta.hi[1],meta.hi[2],meta.hi[0]));
    let pointer=4+size;
    for(const [b,p,n,bytesPerIndex,rep,w,h] of meta.headers){
-      const pictured=bytes.subarray(pointer+b,pointer+b+p);
-      const adaptive=type==='B'&&w>640;
-      const low=adaptive?(compact?.218:.321):type==='I'&&limit?(compact?.38:.61):type==='T'?(compact?.47:.86):quality;
+      // Keep only each compressed picture for later upgrades, not its entire pack.
+      const pictured=new Blob([bytes.subarray(pointer+b,pointer+b+p)],{type:'image/webp'});
+      const edge=Math.max(w,h);
+      const adaptive=!lite&&type==='B'&&edge>(compact?146:640);
+      const cap=type==='T'?(lite?448:768):type==='I'?(lite?160:288):(lite?88:128);
+      const low=compact?Math.min(1,cap/edge):adaptive?.321:type==='I'&&limit?.61:type==='T'?.86:1;
       const [arr,tex]=await Promise.all([decode(bytes.subarray(pointer,pointer+b)),surface(pictured,rep,w,h,low)]);
       pointer+=b+p;
       const geo=read(arr,meta,n,bytesPerIndex,rep);
@@ -250,10 +266,24 @@ export async function survey(scene,skyline,uniforms,progress){
       if(adaptive)layers.push({m,low:tex,decodeHigh:()=>surface(pictured,rep,w,h,quality)});
       for(const cell of subdivide(geo,limit)){const mesh=new T.Mesh(cell,m);mesh.name=meta.id;group.add(mesh);}
    }
-   (reflect?skyline:scene).add(group);groups.push({group,meta,reflect,box,limit,layers,near:false});progress(++loaded,entries.length);
+   (reflect?skyline:scene).add(group);groups.push({group,meta,reflect,box,limit,layers,near:false});progress(++loaded,total);
  }
- async function worker(){while(active<entries.length)await load(entries[active++])}
- await Promise.all(Array.from({length:compact?3:5},worker));
+ async function worker(){
+   while(active<entries.length){
+     const entry=entries[active++];
+     if(!land){await load(inline(entry));continue}
+     const buffer=await binary(entry);
+     if(!phoneAssets){await load(new Uint8Array(buffer));continue}
+     // Phone packs are length-prefixed. Decode a single model at a time per worker.
+     const view=new DataView(buffer);
+     for(let offset=0;offset<buffer.byteLength;){
+       const size=view.getUint32(offset,true);offset+=4;
+       await load(new Uint8Array(buffer,offset,size));offset+=size;
+     }
+   }
+ }
+ await Promise.all(Array.from({length:lite?1:compact?2:6},worker));
+ if(loaded!==total)throw new Error('Incomplete survey');
  return groups;
 }
 

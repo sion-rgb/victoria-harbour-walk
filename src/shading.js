@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {photo,compact} from './assets.js';
 import {streetShader} from './lamps.js';
 import {common} from './atmosphere.js';
 import pavingPhoto from './concrete_pavement_02.jpg';
@@ -9,7 +10,7 @@ export async function surfaces(uniforms){
   const loader=new T.TextureLoader();
   const names={pavingPhoto,normalPhoto,grainPhoto,stonePhoto};
   await Promise.all(Object.entries(names).map(async ([k,u])=>{
-    const t=await loader.loadAsync(u); t.wrapT=t.wrapS=T.RepeatWrapping;t.anisotropy=8;
+    const t=await loader.loadAsync(photo(u)); t.wrapT=t.wrapS=T.RepeatWrapping;t.anisotropy=compact?2:8;
     uniforms[k]={value:t};
   }));
 }

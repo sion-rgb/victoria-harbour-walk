@@ -2,6 +2,7 @@ import * as T from 'three';
 import {survey,cull} from './survey.js';
 import {point,trip,length,framingAt} from './route.js';
 import {texture} from './kit.js';
+import {compact,lite,markBoot} from './assets.js';
 import {makeWater,makeSky,panoramas} from './atmosphere.js';
 import {worldMaterial,surfaces} from './shading.js';
 
@@ -243,8 +244,31 @@ function update(dt){
  const nd='rotate('+(90+angle*180/Math.PI)+' 40 40)';
  if(prevView!==nd){$('needle').setAttribute('transform',nd);prevView=nd}
 }
+let halted=false;
+function loadError(message){
+ if(halted)return;
+ halted=true;markBoot(false);stopMotion();
+ const overlay=$('loading');
+ overlay.hidden=false;overlay.classList.add('failed');overlay.style.opacity='1';
+ overlay.querySelector('small').textContent=message;
+ const retry=$('retry');retry.hidden=false;
+ retry.textContent=lite?'重新載入':'用省記憶體模式重試';
+ retry.onclick=()=>{
+   const url=new URL(location.href);
+   url.searchParams.set('lite','1');location.replace(url.href);
+ };
+}
 async function boot(){
- const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+ markBoot(true);
+ window.addEventListener('pagehide',()=>markBoot(false));
+ canvas.addEventListener('webglcontextlost',()=>loadError('3D 畫面已中斷，請重新載入。'));
+ if(lite)$('loading').querySelector('small').textContent='正在準備省記憶體模式';
+ let renderer;
+ try{
+   renderer=new T.WebGLRenderer({canvas,antialias:!lite,alpha:false,powerPreference:compact?'default':'high-performance'});
+ }catch{
+   loadError('未能啟動 WebGL 2，請用支援 3D 加速的瀏覽器開啟。');return;
+ }
  renderer.info.autoReset=false;
  await Promise.all([panoramas(uniforms),surfaces(uniforms)]);
  const shadows=sunShadows(renderer,scene,uniforms);
@@ -262,12 +286,14 @@ async function boot(){
  function resize(){
    const w=innerWidth,h=innerHeight,aspect=w/h;
 
-   const dpr=Math.min(devicePixelRatio,aspect<1?1.6:1.55,Math.sqrt(3456000/(w*h)));
+   const budget=lite?480000:compact?860000:3456000;
+   const dpr=Math.min(devicePixelRatio,lite?1:compact?1.3:aspect<1?1.6:1.55,Math.sqrt(budget/(w*h)));
    renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
    camera.aspect=aspect;cameraCut=true;project();water.resize(w*dpr,h*dpr);
  }
  resize();[look,pitch]=[targetLook,targetPitch]=framing();addEventListener('resize',resize);bind();
  function frame(now){
+   if(halted)return;
    let dt=last?Math.min(.095,(now-last)/1000):1/60;last=now;
    update(dt);ships(time);crowds(s,camera.position,time,following?.targets);cars(camera.position,time);cull(models,camera);details(1378-camera.position.z);shadows(camera);
    renderer.info.reset();
@@ -275,17 +301,21 @@ async function boot(){
    if(tick++%8===0){
     const {memory,render}=renderer.info;
     window.__THREE_GAME_DIAGNOSTICS__={renderer:{calls:render.calls,triangles:render.triangles,geometries:memory.geometries,textures:memory.textures,programs:renderer.info.programs.length,dpr:renderer.getPixelRatio()},models:models.length,point:camera.position.toArray(),walk:s,view:[look,pitch],clock:time,mode,
-     perspective:view,party:following?.targets.map(a=>({hip:a.root.position.toArray(),thigh:a.legs[0].thigh.rotation.x,knee:a.legs[0].calf.rotation.x}))||[],
+     profile:lite?'lite':compact?'mobile':'desktop',perspective:view,party:following?.targets.map(a=>({hip:a.root.position.toArray(),thigh:a.legs[0].thigh.rotation.x,knee:a.legs[0].calf.rotation.x}))||[],
      cameraDistance:following?.span,stride:following?.activity,heading:following?.heading};
    }
    requestAnimationFrame(frame);
  }
  frame(performance.now());
  const deadline=performance.now()+2700;
- while(models.some(m=>m.near&&m.layers.some(l=>!l.full&&!l.failed))&&performance.now()<deadline)
+ while(!halted&&models.some(m=>m.near&&m.layers.some(l=>!l.full&&!l.failed))&&performance.now()<deadline)
    await new Promise(requestAnimationFrame);
- $('loading').style.opacity='0';setTimeout(()=>$('loading').hidden=true,620);
+ if(halted)return;
+ $('loading').style.opacity='0';
+ setTimeout(()=>{if(!halted)$('loading').hidden=true},620);
+ setTimeout(()=>markBoot(false),6000);
 }
 boot().catch(err=>{
- console.error(err);$('loading').querySelector('small').textContent='無法啟動 3D 畫面，請用支援 WebGL 2 的瀏覽器開啟，並啟用圖形加速。';
+ console.error(err);
+ loadError('未能載入海濱場景，請檢查網絡連線後重試。');
 });

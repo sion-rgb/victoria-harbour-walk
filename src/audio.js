@@ -1,3 +1,4 @@
+import {binary,land} from './assets.js';
 import day from './music/day.mp3';
 import dusk from './music/dusk.mp3';
 import night from './music/night.mp3';
@@ -97,7 +98,9 @@ export function harbourAudio(initialMode){
    while(music.on&&active?.index!==mode){
     const index=mode;
     try{
-     const buffer=await ac.decodeAudioData(unpack(tracks[index]));
+     const data=land?await binary(tracks[index]):unpack(tracks[index]);
+     if(!music.on||mode!==index)continue;
+     const buffer=await ac.decodeAudioData(data);
      if(music.on&&index===mode)play(buffer,index);
     }catch{
      if(index===mode&&music.on)fail(music);

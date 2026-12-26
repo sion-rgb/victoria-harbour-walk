@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {compact} from './assets.js';
+export {compact};
 export const TAU=2*Math.PI, {sin,cos,abs,max,min,sqrt,pow}=Math;
 export function rng(a) { return function(l=0,h=1) {
   a|=0; a=a+0x6D2B79F5|0;
@@ -6,8 +8,6 @@ export function rng(a) { return function(l=0,h=1) {
   b=b+Math.imul(b^b>>>7,61|b)^b;
   return l+(h-l)*((b^b>>>14)>>>0)/4294967296;
 }}
-// Tune small-radius tube tessellation to a compact display, including landscape phones.
-export const compact=Math.min(innerWidth,innerHeight)<560||matchMedia('(pointer:coarse)').matches;
 export const V=(x,y,z)=>new T.Vector3(x,y,z);
 export const rgb=c=>typeof c==='number' ? [(c>>16)/255,((c>>8)&255)/255,(c&255)/255] : c;
 export const tint=(c,f)=>rgb(c).map(v=>v*f);

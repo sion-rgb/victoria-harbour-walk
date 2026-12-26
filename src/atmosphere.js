@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {horizon} from './horizon.js';
 import {V} from './kit.js';
+import {compact,lite,phoneAssets,photo,binary,land} from './assets.js';
 export const common=`
 uniform float clock,day,night;
 uniform sampler2D noiseMap;
@@ -30,13 +31,18 @@ import dusk from './dusk.jpg';
 import dayImage from './day.jpg';
 import nightImage from './night.jpg';
 export async function panoramas(uniforms){
- const {data,width,height,type}=new HDRLoader().parse(hdr.buffer);
- const clouds=new T.DataTexture(data,width,height,T.RGBAFormat,type);
+ const loader=new T.TextureLoader();
+ let clouds;
+ if(phoneAssets){
+  clouds=await loader.loadAsync('mobile/sky.webp');
+ }else{
+  const {data,width,height,type}=new HDRLoader().parse(land?await binary(hdr):hdr.buffer);
+  clouds=new T.DataTexture(data,width,height,T.RGBAFormat,type);
+ }
  clouds.flipY=true;clouds.needsUpdate=true;clouds.wrapS=T.RepeatWrapping;clouds.magFilter=clouds.minFilter=T.LinearFilter;
  uniforms.clouds={value:clouds};
  uniforms.shoreAtlas={value:horizon()};
- const loader=new T.TextureLoader();
- const [daylight,evening,late]=await Promise.all([dayImage,dusk,nightImage].map(url=>loader.loadAsync(url)));
+ const [daylight,evening,late]=await Promise.all([dayImage,dusk,nightImage].map(url=>loader.loadAsync(photo(url))));
  for (const [key,value] of Object.entries({daylight,evening,late})){
   value.anisotropy=4;uniforms[key]={value};
  }
@@ -62,7 +68,7 @@ export function makeSky(scene,uniforms) {
     float theta=atan(-d.x,-d.z);
     vec2 st=vec2(theta*.159154943+.335,.5+asin(clamp(d.y,-1.,1.))*.318309886);
     vec3 sky=texture2D(clouds,st).rgb;
-    sky=pow(max(sky*1.31/(.816+sky),vec3(.0)),vec3(.51));
+    ${phoneAssets?'':'sky=pow(max(sky*1.31/(.816+sky),vec3(.0)),vec3(.51));'}
     sky=mix(sky,vec3(.77,.843,.927),.43*(1.-smoothstep(.02,.606,up)));
     sky=mix(sky,vec3(.27,.602,.906),.244*smoothstep(.05,.52,up));
     float cloud=dot(sky,vec3(.31,.56,.13))-.59;
@@ -234,7 +240,8 @@ export function makeWater(scene,uniforms,renderer,camera,skyline) {
  return {
    shore,
    resize(w,h){
-     const s=Math.min(1,1280/w,890/h);
+     const longest=lite?384:compact?640:1280;
+   const s=Math.min(1,longest/w,Math.min(longest,890)/h);
      target.setSize(Math.ceil(w*s),Math.ceil(h*s));
    },
    render(){

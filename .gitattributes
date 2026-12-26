@@ -1,1 +1,3 @@
 src/faces.bin binary
+mobile/*.bin binary
+mobile/*.webp binary

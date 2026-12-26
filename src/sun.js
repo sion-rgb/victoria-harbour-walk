@@ -1,8 +1,9 @@
 import * as T from 'three';
 import {V} from './kit.js';
+import {compact,lite} from './assets.js';
 // A local depth map follows the walker. Regenerate on a change in viewpoint, not every frame.
 export function sunShadows(renderer,scene,uniforms){
- const size=innerWidth>760?2048:1024;
+ const size=lite?512:compact?768:innerWidth>760?2048:1024;
  const shadow=new T.WebGLRenderTarget(size,size);
  shadow.depthTexture=new T.DepthTexture(size,size,T.UnsignedIntType);
  shadow.texture.generateMipmaps=false;

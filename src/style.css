@@ -237,3 +237,5 @@ body.picking #views{visibility:hidden}
 }
 @media(max-width:530px){body:has(#mixer:not([hidden])) #views{visibility:hidden}}
 @media(max-height:550px){#views{top:calc(59px + env(safe-area-inset-top))}}
+#loading.failed{pointer-events:auto;z-index:10}
+#retry{margin:24px auto 0;background:var(--gold);color:#262534;padding:13px 22px;border-radius:26px;font-weight:650}
