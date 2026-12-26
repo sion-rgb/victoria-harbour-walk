@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="theme-color" content="#17223f">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%2317223f%22%2F%3E%3Cpath%20fill%3D%22%23ffdfa2%22%20d%3D%22M15%203q5%206%206%2015H12ZM10%208%205%2018h5Zm12%202%201%208h5ZM3%2020q13%202%2026%200l-4%205H7Z%22%2F%3E%3Cpath%20d%3D%22M6%2028q5-2%2010%200t10%200%22%20fill%3D%22none%22%20stroke%3D%22%23ffdfa2%22%20stroke-width%3D%221.4%22%2F%3E%3C%2Fsvg%3E">
-<title>維港漫步 · 天星碼頭與尖東海旁 V3.2</title>
+<title>維港漫步 · 天星碼頭與尖東海旁 V3.3</title>
 <style>/*style*/</style>
 </head>
 <body>
@@ -13,8 +13,8 @@
 <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 1.8v2.3M12 19.9v2.3M1.8 12h2.3m15.8 0h2.3M4.8 4.8l1.6 1.6m11.2 11.2 1.6 1.6M4.8 19.2l1.6-1.6M17.6 6.4l1.6-1.6"/></symbol>
 <symbol id="sunset" viewBox="0 0 24 24"><path d="M2 16.2h20m-16 3.3h12m-11.7-3.4a5.7 5.7 0 0 1 11.4 0M12 3.1v3.2M4.1 6.4l2.2 2.2m13.6-2.2-2.2 2.2M1.5 12.1l2.2.6m18.8-.6-2.2.6"/></symbol>
 <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 14.2A8.9 8.9 0 0 1 9.9 3.3 9 9 0 1 0 20.8 14.2Z"/><path d="M17.6 2.8v5.5m-2.7-2.7h5.4"/></symbol>
-<symbol id="volume-x" viewBox="0 0 24 24"><path d="M3 9h4l5.2-4.6v15.2L7 15H3zM16.6 10l4 4m0-4-4 4"/></symbol>
-<symbol id="volume" viewBox="0 0 24 24"><path d="M2.3 9h4l5.2-4.6v15.2L6.3 15h-4zM15.3 8.7a5 5 0 0 1 0 6.6M18.3 5.8a9 9 0 0 1 0 12.4"/></symbol>
+<symbol id="notes" viewBox="0 0 24 24"><path d="M8 17V6l12-3v11M8 10l12-3"/><ellipse cx="5" cy="17.9" rx="3" ry="2.4" fill="currentColor"/><ellipse cx="17" cy="14.9" rx="3" ry="2.4" fill="currentColor"/></symbol>
+<symbol id="waves" viewBox="0 0 24 24"><path d="M2 7q2.5 2 5 0t5 0 5 0 5 0M2 12q2.5 2 5 0t5 0 5 0 5 0M2 17q2.5 2 5 0t5 0 5 0 5 0"/></symbol>
 <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
 <symbol id="collapse" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/></symbol>
 <symbol id="pin" viewBox="0 0 24 24"><path d="M19.7 10c0 5.2-7.7 12-7.7 12S4.3 15.2 4.3 10a7.7 7.7 0 0 1 15.4 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
@@ -51,7 +51,17 @@
    <button data-mode="1" aria-pressed="false" aria-label="黃昏" title="黃昏"><svg><use href="#sunset"/></svg><span>黃昏</span></button>
    <button data-mode="2" aria-pressed="false" aria-label="夜晚" title="夜晚"><svg><use href="#moon"/></svg><span>夜晚</span></button>
   </div>
-  <button id="sound" class="round glass" aria-label="開啟海浪聲" aria-pressed="false" title="開啟海浪聲"><svg><use href="#volume-x"/></svg></button>
+  <div id="sounds" class="glass" role="group" aria-label="聲音">
+   <button id="music" aria-label="播放配樂" aria-pressed="false" title="播放配樂"><svg><use href="#notes"/></svg><span>配樂</span></button>
+   <button id="sound" aria-label="開啟海浪聲" aria-pressed="false" title="開啟海浪聲"><svg><use href="#waves"/></svg></button>
+   <button id="mix" aria-label="調校音量" aria-controls="mixer" aria-expanded="false" title="調校音量"><svg><use href="#up"/></svg></button>
+   <section id="mixer" class="glass" hidden aria-label="音量">
+    <strong id="trackName" aria-live="polite"></strong>
+    <label>配樂<input id="music-volume" aria-label="配樂音量" type="range" min="0" max="100" value="0"><output for="music-volume">關閉</output></label>
+    <label>海浪<input id="sound-volume" aria-label="海浪音量" type="range" min="0" max="100" value="0"><output for="sound-volume">關閉</output></label>
+    <span id="soundError" role="alert" hidden></span>
+   </section>
+  </div>
   <button id="full" class="round glass" title="全螢幕" aria-label="全螢幕"><svg><use href="#expand"/></svg></button>
  </nav>
 </header>
@@ -101,8 +111,10 @@
  <div><dt>環視四周</dt><dd class="desktop">拖曳畫面　或　← / →</dd><dd class="mobile">滑動畫面</dd></div>
  <div><dt>自動漫步或暫停</dt><dd class="desktop">空白鍵　或　播放鍵</dd><dd class="mobile">輕觸播放鍵</dd></div>
  <div><dt>前往景點</dt><dd>選擇地名或拖動進度條</dd></div>
+ <div><dt>配樂與海浪</dt><dd>按音符或波浪開關，按旁邊的箭嘴調校音量</dd></div>
  <div><dt>回正視角</dt><dd>按指南針</dd></div>
  </dl>
+ <p>首次按「自動漫步」或選擇時段會播放配樂。日間、黃昏和夜晚各有一首樂曲，切換時段會自動換曲。手動關閉後，按音符可重新播放。</p>
  <p>開場位於鐘樓旁的海濱觀景台，向前可沿樓梯前往碼頭。按左下地名可選擇全部 15 站，選「尖東海旁」可從頭出發。漫步時鏡頭會轉向沿途地標。拖曳後可以自由環視，按指南針恢復導覽。場景載入地政總署三維模型。窗燈、街燈、行人和車流均為模擬，沿途設施及水面效果經簡化。按地圖圖示可到 Google 查看附近實景或地圖。</p>
  <p><a id="mapLink" target="_blank" rel="noopener"></a></p>
  <details><summary>三維地圖、實景照片與授權</summary>

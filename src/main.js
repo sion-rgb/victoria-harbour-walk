@@ -14,6 +14,7 @@ import {visitors} from './visitors.js';
 import {roadTraffic} from './traffic.js';
 import {groundSampler} from './ground.js';
 import {leafTexture} from './quay.js';
+import {harbourAudio} from './audio.js';
 
 const $=id=>document.getElementById(id), canvas=$('world'),clamp=T.MathUtils.clamp;
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
@@ -32,6 +33,7 @@ uniforms.day.value=Number(mode===0);
 uniforms.night.value=Number(mode===2);
 let s=firstStop[2],auto=false,time=0,manual=0,pace=0,look=0,pitch=0,targetLook=0,targetPitch=0;
 let chap=-1,drag=null,walkButton=null,keys=new Set(),seek=0,prev=0,prevView='',last=0,tick=0;
+const enterSoundscape=harbourAudio(mode);
 const play=$('go'),dialog=$('help'),stops=$('stops'),spot=$('location'),range=$('seek');
 
 function icon(el,id){el.querySelector('use').setAttribute('href','#'+id)}
@@ -78,6 +80,7 @@ function goTo(next,reset=false) {
 function togglePlay(){
  start();if(s>=length){goTo(0,true);}
  pace=0;seek=0;playState(!auto);
+ if(auto)enterSoundscape(mode);
 }
 function home(snap=false){guided=true;[targetLook,targetPitch]=framing();look=Math.atan2(Math.sin(look),Math.cos(look));if(snap===true){look=targetLook;pitch=targetPitch}start()}
 function stopMotion(){
@@ -109,6 +112,7 @@ function bind(){
  setMode(mode);
  modeButtons.forEach((b,i)=>b.onclick=()=>{
    setMode(i);
+   enterSoundscape(i);
  });
  play.onclick=togglePlay;
  range.addEventListener('input',()=>goTo(+range.value));
@@ -120,7 +124,6 @@ function bind(){
  if(!document.fullscreenEnabled)full.hidden=true;
  full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{full.hidden=true}};
  document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;icon(full,f?'collapse':'expand');label(full,f?'退出全螢幕':'全螢幕')});
- $('sound').onclick=toggleSound;
  canvas.addEventListener('pointerdown',e=>{
    if(e.button!==0||drag)return;
    drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);
@@ -151,6 +154,7 @@ function bind(){
  window.addEventListener('keydown',e=>{
     if(dialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
     if(e.code==='Escape'){toggleStops(false);return}
+    if(e.target.closest('#sounds')&&(e.code==='Space'||e.code.startsWith('Arrow')))return;
     if(e.target===range&&e.code.startsWith('Arrow'))return;
     if(e.code==='Space'){
       if(e.target.closest('button')&&e.target!==play&&e.target.matches(':focus-visible')&&e.target.closest('#stops,#jumps'))return;
@@ -165,30 +169,6 @@ function bind(){
  window.addEventListener('blur',stopMotion);
  document.addEventListener('visibilitychange',()=>{stopMotion();last=0});
  updateRoute();
-}
-// Filtered wind and swells only. Playback starts on an explicit click.
-let ac,audible=false;
-async function toggleSound(){
- if(!ac){
-  ac=new AudioContext();
-  const n=ac.sampleRate*9,buffer=ac.createBuffer(2,n,ac.sampleRate);
-  for(let j=0;j<2;j++){
-    const a=buffer.getChannelData(j);
-    for(let i=0;i<n;i++)a[i]=Math.random()*2-1;
-  }
-  const bus=ac.createGain();bus.gain.value=.28;bus.connect(ac.destination);
-  for(let j=0;j<3;j++){
-   const src=ac.createBufferSource(),band=ac.createBiquadFilter(),amp=ac.createGain();
-   src.buffer=buffer;src.loop=true;src.playbackRate.value=.77+.14*j;
-   band.type='lowpass';band.frequency.value=[240,680,1740][j];band.Q.value=-2;
-   const lfo=ac.createOscillator(),gain=ac.createGain();
-   lfo.frequency.value=[.077,.132,.185][j];gain.gain.value=[.23,.126,.061][j];
-   lfo.connect(gain).connect(amp.gain);amp.gain.value=[.53,.188,.074][j];
-   src.connect(band).connect(amp).connect(bus);src.start();lfo.start();
-  }
- }
- if(audible)await ac.suspend();else await ac.resume();audible=ac.state==='running';
- const el=$('sound');el.setAttribute('aria-pressed',String(audible));label(el,audible?'關閉海浪聲':'開啟海浪聲');icon(el,audible?'volume':'volume-x');
 }
 function update(dt){
  if(dialog.open)return;

@@ -1,7 +1,7 @@
 import { build } from 'esbuild';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 const [out,html,css,license] = await Promise.all([
-  build({entryPoints:['src/main.js'],bundle:true,loader:{'.jpg':'dataurl','.hdr':'binary'},format:'iife',target:'es2020',minify:true,legalComments:'none',write:false}),
+  build({entryPoints:['src/main.js'],bundle:true,loader:{'.jpg':'dataurl','.hdr':'binary','.mp3':'base64'},format:'iife',target:'es2020',minify:true,legalComments:'none',write:false}),
   readFile('src/page.html','utf8'),readFile('src/style.css','utf8'),readFile('node_modules/three/LICENSE','utf8')
 ]);
 const files=(await readdir('src/land')).filter(f=>f.endsWith('.geo')&&!/^[GV]/.test(f)).sort();

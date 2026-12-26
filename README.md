@@ -1,6 +1,6 @@
-# 維港漫步 · 尖東海旁與天星碼頭 V3.2
+# 維港漫步 · 尖東海旁與天星碼頭 V3.3
 
-用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V3.2.html`。Three.js、地圖模型、相片和材質都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
+用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V3.3.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
 
 [由尖東開始夜遊](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=1)　·　[在九龍香格里拉看車流](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=4)　·　[星光大道夜景](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=9)
 
@@ -18,7 +18,20 @@
 | 自動漫步或暫停 | 播放鍵或空白鍵，抵達入口可重新漫步 |
 | 選擇地點 | 按左下方地名展開 15 站，或拖動進度條 |
 | 比對實景 | 按地圖圖示，另開附近的 Google 街景或地圖 |
-| 光線及聲音 | 可選日間、黃昏、夜晚，喇叭開關控制模擬海風和海浪聲 |
+| 時段和配樂 | 按日間、黃昏或夜晚切換光線和配樂，按音符開關配樂 |
+| 環境聲和音量 | 按波浪開關海浪聲，按旁邊的箭嘴分別調校兩種音量 |
+
+## 維港配樂
+
+首次選擇時段、按「自動漫步」或按音符時才會播放配樂。停下腳步可繼續聆聽。手動關閉配樂後，轉換時段或繼續漫步都會保持關閉，按音符可恢復。切換到其他分頁時，配樂和海浪聲會暫停。
+
+三首純音樂由 Sound 為本作品生成，經剪接和音量調整，每首循環 96 秒。切換時段時，下一首準備好後，兩首曲會交疊淡入淡出 1.6 秒。
+
+| 時段 | 樂曲 | 樂器 |
+| --- | --- | --- |
+| 日間 | [海風小調](src/music/day.mp3) | 木結他、鋼琴、低音提琴 |
+| 黃昏 | [渡輪餘暉](src/music/dusk.mp3) | 鋼琴、大提琴、弦樂 |
+| 夜晚 | [霓虹倒影](src/music/night.mp3) | 電鋼琴、低音結他、輕鼓點 |
 
 ## 位置與影像的限制
 
@@ -35,7 +48,7 @@ npm.cmd ci
 npm.cmd run build
 ```
 
-輸出為 `dist/Victoria-Harbour.html`。這個檔案可單獨複製及改名。已安裝 Chrome 時可執行 `npm.cmd test`，以 Playwright 檢查離線啟動、步行、15 個地點、光線及模擬觸控。`node tools/check-horizon.mjs` 會檢查尖東日景、黃昏及星光大道夜景有否出現大片空白或水平拉線。`node tools/check-night.mjs` 以固定鏡頭檢查夜景連結、陸上車流和行人有否移動。另可用 `node check-route.mjs` 檢查手工補建的欄杆等物件有否與步線相交。
+輸出為 `dist/Victoria-Harbour.html`。這個檔案可單獨複製及改名。已安裝 Chrome 時可執行 `npm.cmd test`，以 Playwright 檢查離線啟動、步行、15 個地點、光線及模擬觸控。`node tools/check-audio.mjs` 會核對三首配樂的檔案雜湊、循環長度、切換與靜音，以及音樂和海浪聲的實際輸出。`node tools/check-horizon.mjs` 會檢查尖東日景、黃昏及星光大道夜景有否出現大片空白或水平拉線。`node tools/check-night.mjs` 以固定鏡頭檢查夜景連結、陸上車流和行人有否移動。另可用 `node check-route.mjs` 檢查手工補建的欄杆等物件有否與步線相交。
 
 - `src/route.js` 定義步線和鏡頭，座標依香港 1980 方格網，東距減 835000，北距減 817000，高程採主水平基準，以米為單位。
 - `src/survey.js` 讀取 `src/land` 內的 189 個模型包，建立幾何、材質及分區顯示，接近地標時另行解碼較精細的外牆圖像。

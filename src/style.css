@@ -186,3 +186,41 @@ body.picking #hint{visibility:hidden}
 
 #source{position:fixed;bottom:6px;right:12px;pointer-events:none;letter-spacing:.045em;font-size:10px;color:#fffdf4b8;text-shadow:1px 1px 4px #000}
 @media(max-width:820px){#source{font-size:8px;bottom:2px;right:8px}}
+
+#sounds{display:flex;align-items:center;position:relative;border-radius:28px;padding:4px;gap:2px}
+#sounds button{height:37px;width:40px;border-radius:22px}
+#sounds button:hover,#mix[aria-expanded=true]{background:#ffffff20}
+#sounds button[aria-pressed=true]{background:var(--gold);color:#262534}
+#sounds #music{gap:7px;width:82px;font-size:13px;font-weight:650;letter-spacing:.07em}
+#sounds #mix{width:31px}
+#mix svg{transform:rotate(180deg);width:18px}
+#mix[aria-expanded=true] svg{transform:none}
+#mixer{position:absolute;right:0;top:calc(100% + 10px);width:250px;padding:16px 19px 11px;border-radius:20px;background:#101b32ed}
+#trackName{display:block;font-weight:600;letter-spacing:.09em;color:var(--gold);padding-bottom:9px;border-bottom:1px solid #ffffff26;margin-bottom:6px}
+#mixer label{display:flex;gap:12px;align-items:center;min-height:36px;font-size:13px}
+#mixer input{accent-color:var(--gold);margin:0;flex:1;min-width:0;height:28px;touch-action:none}
+#mixer output{width:34px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+#soundError{display:block;font-size:12px;margin-top:6px;color:var(--gold)}
+@media(min-width:1041px) and (max-width:1120px){
+ :root{--gap:22px}
+ .identity{gap:9px}.identity .junk{width:42px}h1{font-size:21px}.identity span{font-size:7.5px}
+ header nav{gap:7px}.times{margin-right:0}
+}
+@media(max-width:1220px){
+ #sounds #music{width:40px}#music span{display:none}
+}
+@media(max-width:820px){
+ #sounds{padding:3px;gap:0}#sounds button,#sounds #music{width:34px;height:30px}
+ #sounds #mix{width:28px}
+}
+@media(max-width:445px){
+ :root{--gap:12px}
+ .identity{gap:4px}.identity .junk{width:24px}.identity span{display:none}
+ h1{font-size:15px;letter-spacing:.08em;white-space:nowrap}
+ header nav{gap:4px}
+ #mixer{width:min(244px,calc(100vw - 78px))}
+}
+@media(max-width:349px){.identity .junk{display:none}}
+@media(max-width:375px){
+ #sounds button,#sounds #music{width:30px;height:28px}#sounds #mix{width:25px}
+}
