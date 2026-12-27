@@ -1,10 +1,10 @@
-# 維港漫步 · 尖東海旁與天星碼頭 V3.5
+# 維港漫步 · 尖東海旁與天星碼頭 V3.6
 
 **手機開啟**　[一般模式](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=14&time=dusk)　·　[省記憶體模式](https://sion-rgb.github.io/victoria-harbour-walk/?lite=1&view=front&stop=14&time=dusk)
 
 網上版會按裝置分批載入模型，開始播放時才下載所選配樂。手機採用較小的貼圖和繪圖緩衝區。若頁面曾經意外關閉，可在網址加上 `lite=1`，以較低解像度顯示並停用近距離貼圖升級。開啟期間只在目前分頁暫存載入時間，若上次啟動被中斷，短時間內再次載入會嘗試使用省記憶體模式。
 
-**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V3.5.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
+**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V3.6.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
 
 [天星碼頭雙人同行](https://sion-rgb.github.io/victoria-harbour-walk/?view=pair&stop=14)　·　[正面看兩人漫步星光大道](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=9&time=dusk)　·　[由尖東開始夜遊](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=1)　·　[在九龍香格里拉看車流](https://sion-rgb.github.io/victoria-harbour-walk/?view=first&time=night&stop=4)　·　[星光大道夜景](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=9)
 
@@ -14,7 +14,7 @@
 
 預設「第三身」從後方跟隨兩位同行者。「正面」從前方拍攝，能看見兩人步行和互望。「第一身」沿用地標導覽鏡頭。按左上角按鈕或鍵盤 V 切換，路程、配樂和播放狀態會保留。網址也可指定 `view=pair`、`view=front` 或 `view=first`。
 
-兩位角色以 Three.js 程式建模，面部使用小型材質，衣服、髮型、飾物和背面按正面參考設計。步幅、踏地和衣物擺動為模擬。雙人步線在花槽、長櫈和樓梯附近略作偏移。自由旋轉時仍可能受欄杆、柱子或行人短暫遮擋，按指南針可回正。
+兩位角色以 Three.js 建模。女角扶着肩袋，配有花飾、蝴蝶結和格紋裙。男角戴立體眼鏡，穿連帽外套，停下時會單手插袋。兩人有各自的眨眼和轉頭動作。瀏覽器會把重新繪製的面部細節套到立體面形上。步幅、踏地和衣物擺動為模擬。雙人步線在花槽、長櫈和樓梯附近略作偏移。自由旋轉時仍可能受欄杆、柱子或行人短暫遮擋，按指南針可回正。
 
 ## 走到碼頭
 
@@ -67,7 +67,7 @@ npm.cmd run build
 
 - `tools/mobile-assets.mjs` 預先縮小材質，並從大型街道圖層剔除步道顯示範圍外的遠處設施。189 組地圖模型以二進位檔案分批讀取。`src/assets.js` 負責裝置設定及重試。
 - `src/route.js` 定義步線和鏡頭，座標依香港 1980 方格網，東距減 835000，北距減 817000，高程採主水平基準，以米為單位。
-- `src/companions.js` 和 `src/walk-surface.js` 控制同行、膝關節、落腳和跟拍。`src/sculpt.js`、`src/portrait.js`、`src/outfits.js` 和 `src/faces.bin` 提供角色網格和材質。
+- `src/companions.js` 和 `src/walk-surface.js` 控制同行、膝關節、落腳和跟拍。`src/sculpt.js`、`src/portrait.js`、`src/outfits.js` 和 `src/expressions.js` 提供角色網格和表情。`src/features.webp` 是按人物設定重新繪製的面部材質，建置時會嵌入網頁。
 - `src/survey.js` 讀取 `src/land` 內的 189 個模型包，建立幾何、材質及分區顯示，接近地標時另行解碼較精細的外牆圖像。
 - `src/quayside.js`、`src/avenue.js` 和 `src/boats.js` 提供沿路細節、碼頭指示、巴士及船隻。`src/atmosphere.js`、`src/sun.js` 及 `src/shading.js` 處理光影和倒影。
 - `src/lamps.js` 和 `src/windows.js` 處理街燈的照明範圍和不同建築的夜間燈光。`src/visitors.js` 和 `src/traffic.js` 讓行人與車輛沿各自的路線移動，並透過 `src/ground.js` 讀取地形高度。

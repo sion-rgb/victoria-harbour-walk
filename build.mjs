@@ -13,7 +13,7 @@ const [out,html,css,license]=await Promise.all([
   entryPoints:['src/main.js'],bundle:true,format:'iife',target:'es2020',minify:true,legalComments:'inline',write:false,
   outdir:'dist',outbase:'src',assetNames:'src/[dir]/[name]',
   define:{__LAND__:JSON.stringify(manifest)},
-  loader:{'.jpg':site?'file':'dataurl','.hdr':site?'file':'binary','.mp3':site?'file':'base64','.bin':'binary'}
+  loader:{'.jpg':site?'file':'dataurl','.hdr':site?'file':'binary','.mp3':site?'file':'base64','.bin':'binary','.webp':'dataurl'}
  }),
  readFile('src/page.html','utf8'),readFile('src/style.css','utf8'),readFile('node_modules/three/LICENSE','utf8')
 ]);

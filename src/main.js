@@ -11,6 +11,7 @@ import {promenadeLights} from './lamps.js';
 import {quayside} from './quayside.js';
 import {avenue} from './avenue.js';
 import {traffic} from './boats.js';
+import {prepareFeatures} from './expressions.js';
 import {companions} from './companions.js';
 import {visitors} from './visitors.js';
 import {roadTraffic} from './traffic.js';
@@ -270,7 +271,7 @@ async function boot(){
    loadError('未能啟動 WebGL 2，請用支援 3D 加速的瀏覽器開啟。');return;
  }
  renderer.info.autoReset=false;
- await Promise.all([panoramas(uniforms),surfaces(uniforms)]);
+ await Promise.all([panoramas(uniforms),surfaces(uniforms),prepareFeatures()]);
  const shadows=sunShadows(renderer,scene,uniforms);
  const world=worldMaterial(uniforms);makeSky(skyline,uniforms);
  const water=makeWater(scene,uniforms,renderer,camera,skyline);

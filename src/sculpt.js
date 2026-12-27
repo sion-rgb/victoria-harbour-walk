@@ -1,5 +1,5 @@
 import * as T from 'three';
-import paint from './faces.bin';
+import {expressionMap} from './expressions.js';
 import {streetShader} from './lamps.js';
 
 export const {sin,cos,PI,pow,abs}=Math,tau=2*PI;
@@ -11,15 +11,19 @@ const signed=(x,e)=>Math.sign(x)*pow(abs(x),e);
 
 // A single indexed mesh per joint. All dimensions are metres in the character's rest pose.
 export class Sculpt {
- constructor(){this.p=[];this.colors=[];this.uvs=[];this.indices=[]}
+ constructor(){this.p=[];this.colors=[];this.uvs=[];this.indices=[];this.seams=[]}
  grid(cols,rows,closed,point,col,kind=0){
-  const start=this.p.length/3,n=cols+Number(!closed);
+  // Patterns need both u=0 and u=1. Share their shading, never interpolate
+  // the entire fabric or a hair highlight across the closing triangle.
+  const split=closed&&(kind===PLAID||kind===KNIT||kind===HAIR);
+  const start=this.p.length/3,n=cols+Number(!closed||split);
   for(let j=0;j<=rows;j++)for(let i=0;i<n;i++){
-   const u=i/cols,t=j/rows,p=point(u,t,i,j);
+   const u=split&&i===cols?0:i/cols,t=j/rows,p=point(u,t,i,j);
+   if(split&&i===cols)this.seams.push(start+n*j,start+n*j+cols);
    const tone=typeof col==='function'?col(u,t,i,j):col;
    this.p.push(p.x,p.y,p.z);
    this.colors.push(...(typeof tone==='number'?rgb(tone):tone));
-   this.uvs.push(u,t,kind);
+   this.uvs.push(i/cols,t,kind);
    if(j<rows&&i<cols){
     const a=start+n*j+i,b=start+n*j+(i+1)%n;
     this.indices.push(a,b,a+n,b,b+n,a+n);
@@ -69,35 +73,35 @@ export class Sculpt {
   const attr=data=>new T.Float32BufferAttribute(data,3);
   geom.setAttribute('position',attr(this.p));geom.setAttribute('tone',attr(this.colors));
   geom.setAttribute('detail',attr(this.uvs));geom.setIndex(this.indices);
-  geom.translate(-x,-y,-z);geom.computeVertexNormals();geom.computeBoundingSphere();
+  geom.translate(-x,-y,-z);geom.computeVertexNormals();
+  const normals=geom.getAttribute('normal'),left=v(),right=v();
+  for(let k=0;k<this.seams.length;k+=2){
+   const i=this.seams[k],j=this.seams[k+1];
+   left.fromBufferAttribute(normals,i).add(right.fromBufferAttribute(normals,j)).normalize();
+   normals.setXYZ(i,left.x,left.y,left.z);normals.setXYZ(j,left.x,left.y,left.z);
+  }
+  geom.computeBoundingSphere();
   const m=new T.Mesh(geom,mat);m.name='Walker';parent.add(m);
   return m;
  }
 }
 
 export function wardrobe(uniforms){
- const {day,night,streetMap,sunMap,sunMatrix}=uniforms;
- // Mip filtering keeps the eyes and narrow frames stable at walking distance.
- const pixels=new Uint8Array(169*238*4);
- for(let i=0,j=0;i<paint.length;i+=3,j+=4){
-  pixels[j]=paint[i];pixels[j+1]=paint[i+1];pixels[j+2]=paint[i+2];pixels[j+3]=255;
- }
- const atlas=new T.DataTexture(pixels,169,238);
- atlas.generateMipmaps=true;atlas.magFilter=T.LinearFilter;atlas.minFilter=T.LinearMipmapLinearFilter;
- atlas.anisotropy=2;atlas.needsUpdate=true;
+ const {day,night,streetMap,sunMap,sunMatrix,clock}=uniforms;
+ const atlas=expressionMap();
  return new T.ShaderMaterial({side:T.DoubleSide,
-  uniforms:{day,night,streetMap,sunMap,sunMatrix,portraits:{value:atlas}},
+  uniforms:{day,night,clock,streetMap,sunMap,sunMatrix,portraits:{value:atlas}},
   vertexShader:`
    attribute vec3 tone,detail;
    varying vec3 color,norm,wp,pattern;
    void main(){
     wp=(modelMatrix*vec4(position,1.)).xyz;
-    norm=mat3(modelMatrix)*normal;
+    norm=vec3(normalMatrix*normal)*mat3(viewMatrix);
     pattern=detail;color=tone;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
   fragmentShader:`
-   uniform float day,night;
+   uniform float day,night,clock;
    uniform mat4 sunMatrix;
    uniform sampler2D sunMap,portraits;
    varying vec3 color,norm,wp,pattern;
@@ -113,36 +117,51 @@ export function wardrobe(uniforms){
     vec3 c=color;
     float a=pattern.x,b=pattern.y;
     if(kind==6){
-     vec2 uv=(vec2(168.*a,118.*b+119.*color.g)+.5)/vec2(169.,238.);
-     c=mix(vec3(1.,.847,.757),texture2D(portraits,uv,-.35).rgb,color.r);
+     // Vertex colours encode facial exposure, atlas column and soft edge.
+     vec2 uv=(vec2(a+color.g,b))*.5;
+     float phase=mod(clock+.94*color.g,3.89+.83*color.g);
+     float blink=1.-smoothstep(.025,.103,abs(phase-2.47));
+     vec3 face=texture2D(portraits,uv,-.37).rgb;
+     if(blink>0.)face=mix(face,texture2D(portraits,uv+vec2(0.,.5),-.37).rgb,blink);
+     c=mix(vec3(1.,.855,.763),face,color.b)*color.r;
     }
     if(kind==4){
-     float x=a*16.,y=b*3.5;
-     c*=1.-.18*(stripe(x,.19)+stripe(y,.2));
-     c+=vec3(.155,.095,.047)*(stripe(x+.27,.028)+stripe(y-.28,.032));
-     c+=vec3(.081,.064,.075)*(stripe(x-.33,.046)+stripe(y+.33,.048));
+     float x=a*14.,y=b*4.2;
+     c*=1.-.184*(stripe(x,.21)+stripe(y,.17));
+     c+=vec3(.117,.095,.083)*(stripe(x+.29,.034)+stripe(y-.28,.033));
+     c+=vec3(.175,.128,.069)*(stripe(x-.34,.016)+stripe(y+.32,.016));
     }
-    if(kind==5)c*=1.-.073*stripe(a*78.,.138);
-    if(kind==7)c*=.925+.075*smoothstep(-.3,.45,N.y);
+    if(kind==5)c*=1.-.048*stripe(a*52.,.164)-.024*stripe(a*26.+.08*sin(b*38.),.05);
+    if(kind==7)c*=.83+.22*smoothstep(-.32,.43,N.y);
     vec3 q=(sunMatrix*vec4(wp,1.)).xyz*.5+.5;
     float shade=step(texture2D(sunMap,q.xy).r+.00065,q.z);
-    float shine=(1.-.74*shade)*smoothstep(-.22,.81,dot(N,L));
+    float shine=(1.-.70*shade)*smoothstep(-.38,.85,dot(N,L));
     float rim=pow(1.-clamp(dot(N,V),0.,1.),3.);
-    vec3 ambient=mix(vec3(.79,.635,.60),vec3(.76,.79,.86),day);
-    ambient=mix(ambient,vec3(.46,.48,.66),night);
-    vec3 key=mix(vec3(.39,.25,.155),vec3(.315,.294,.25),day)*(1.-.84*night);
-    vec3 light=ambient*(.94+.115*N.y)+key*shine;
-    light+=streetLight(wp,N)*.56;
-    if(kind==6||kind==1)light=mix(light,vec3(.995,.97,.97)-night*vec3(.222,.232,.17),kind==6?.65:.36);
+    vec3 ambient=mix(vec3(.765,.651,.627),vec3(.735,.766,.825),day);
+    ambient=mix(ambient,vec3(.515,.552,.723),night);
+    vec3 key=mix(vec3(.36,.25,.171),vec3(.317,.293,.246),day)*(1.-.73*night);
+    vec3 light=ambient*(.955+.133*N.y)+key*shine;
+    light+=streetLight(wp,N)*.51;
+    if(kind==6||kind==1){
+     vec3 fill=mix(vec3(1.0,.94,.918),vec3(.99,1.,1.),day)-night*vec3(.19,.168,.073);
+     light=mix(light,fill,kind==6?.66:.39);
+    }
     float spec=clamp(dot(normalize(V+L),N),0.,1.);
     vec3 outColor=c*light;
     if(kind==2){
-     float band=pow(max(0.,1.-abs(N.y-.33)),6.);
-     outColor+=vec3(.141,.112,.095)*band*(.44+shine)+.064*pow(spec,7.);
+     // Fine variation across a lock and a soft, broken satin highlight.
+     float streak=sin(31.416*a+1.9*sin(b*5.))+sin(50.265*a-2.3*b);
+     float gloss=exp(-pow(abs(N.y-.39+.045*streak)*4.7,2.));
+     float filament=.5+.5*cos(125.664*a+2.*sin(6.*b)+streak);
+     float weave=1.-smoothstep(.004,.027,fwidth(a));
+     outColor*=1.+.047*streak+weave*.135*(filament-.5);
+     outColor+=vec3(.18,.146,.122)*gloss*(.38+shine)*(.88+.37*filament*weave)+.068*pow(spec,7.);
     }
-    if(kind==3)outColor+=.59*pow(spec,13.)+.145*rim;
-    if(kind==7)outColor+=.04*pow(spec,8.);
-    outColor+=rim*mix(vec3(.154,.119,.095),vec3(.104,.145,.222),night)*(.58+.42*N.y);
+    if(kind==3)outColor+=.44*pow(spec,18.)+.095*rim;
+    if(kind==5)outColor+=vec3(.047,.042,.038)*rim;
+    if(kind==7)outColor+=vec3(.065,.066,.086)*pow(spec,6.);
+    outColor+=rim*mix(vec3(.17,.134,.112),vec3(.137,.174,.283),night)*(.55+.41*N.y);
+    outColor-=max(vec3(0.),outColor-.895)*.42;
     gl_FragColor=vec4(outColor,1.);
    }`
  });
