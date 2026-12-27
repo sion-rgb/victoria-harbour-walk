@@ -39,23 +39,23 @@ function plantFoot({thigh,calf,foot},z,drop,pitch){
 function poseArm({upper,lower,wrist},girl,i,cycle,activity,breath){
  const d=i?1:-1;
  if(girl&&i===0){
-  upper.rotation.set(.23,0,-.34);
-  lower.rotation.set(-2.332,0,.135);
+  upper.rotation.set(.233,0,-.309);
+  lower.rotation.set(-2.332,0,.075);
   return;
  }
  const swing=-d*cos(cycle)*activity;
  const rest=(1-activity)*(girl?-.085:.082*d);
- upper.rotation.set(.132+.335*swing+rest+.012*breath,d*.074,d*(.157+.023*activity));
- lower.rotation.set(-.334-.156*Math.max(0,-swing)+rest*.52,0,-d*.12);
+ upper.rotation.set(.132+.335*swing+rest+.012*breath,d*.074,d*((girl?.194:.126)+.044*activity));
+ lower.rotation.set(-.334-.156*Math.max(0,-swing)+rest*.52,0,-d*(girl?.061:.12));
  if(wrist){
-  // Rest the watch hand at the pocket, then release it as the walk begins.
+  // Tuck both hands behind the pocket edges, then release them as the walk begins.
   const tuck=1-smoothstep(activity,.01,.92);
-  upper.rotation.x=lerp(upper.rotation.x,.36,tuck);
-  upper.rotation.z=lerp(upper.rotation.z,-.30,tuck);
+  upper.rotation.x=lerp(upper.rotation.x,i?.391:.398,tuck);
+  upper.rotation.z=lerp(upper.rotation.z,d*(i?.239:.267),tuck);
   upper.rotation.y*=1-tuck;
-  lower.rotation.x=lerp(lower.rotation.x,-1.69,tuck);
-  lower.rotation.z=lerp(lower.rotation.z,.5,tuck);
-  wrist.rotation.set(1.62*tuck,-.11*tuck,.53*tuck);
+  lower.rotation.x=lerp(lower.rotation.x,i?-1.64:-1.69,tuck);
+  lower.rotation.z=lerp(lower.rotation.z,-d*(i?.361:.385),tuck);
+  wrist.rotation.set(1.852*tuck,0,-d*.24*tuck);
  }
 }
 function shadowPool(scene){
@@ -129,21 +129,27 @@ export function companions(scene,models,uniforms){
    for(let i=0;i<2;i++){
     const target=targets[i];
     plantFoot(legs[i],target.advance/size,(pelvis-target.ankle)/size,target.pitch);
+    // Offset the relaxed knee and let the feet fall back into line in motion.
+    legs[i].thigh.rotation.z=(girl?(i?.003:.006):(i?.034:-.008))*(1-activity);
+    legs[i].foot.rotation.z=-legs[i].thigh.rotation.z;
     legs[i].blendHip();
-    legs[i].foot.rotation.y=(i?1:-1)*(.044+.09*(1-activity));
+    legs[i].foot.rotation.y=(i?1:-1)*(.055+(girl?.11:i?.295:.157)*(1-activity));
     poseArm(arms[i],girl,i,cycle,activity,breath);
    }
    body.rotation.set(.01+.045*activity+.052*stair,.077*cos(cycle)*activity-side*.091*(1-activity),
-    -.017*sin(cycle)*activity+.006*breath+side*.018*(1-activity));
+    -.017*sin(cycle)*activity+.006*breath+side*.027*(1-activity));
    body.position.y=.0035*breath;
    // Staggered glances and a small lag in the longer locks keep the pair independent.
    const glance=smoothstep(sin(time*.73+side*.44),.63,.98);
-   head.rotation.set(.018*breath-.026*activity+.093*stair,-side*(.03+.34*glance)+.032*sin(time*.63),-side*(.085-.049*activity+.025*glance)+.012*sin(cycle)*activity);
+   const rest=1-activity;
+   const gaze=-side*(.03+.34*glance)+.032*sin(time*.63)+(girl?0:.24*rest*(1-glance));
+   head.rotation.set(.018*breath-.026*activity+.093*stair,gaze,
+    -side*(.042+(girl?.181:.141)*rest+.025*glance)+.012*sin(cycle)*activity);
    if(curls){
     curls.rotation.set(.065+.04*cos(cycle*2-.9)*activity,-head.rotation.y*.76,.066*sin(cycle-.5)*activity);
     // Raise the front hem with the leading leg. Widen its arc so the rear stays clear.
     const lift=clamp(-Math.min(legs[0].thigh.rotation.x,legs[1].thigh.rotation.x)-.36,0,.61);
-    pleats.rotation.set(-.015*activity-.268*lift,.038*sin(cycle)*activity,.019*sin(cycle-.33)*activity);
+    pleats.rotation.set(-.015*activity-.29*lift,.038*sin(cycle)*activity,.019*sin(cycle-.33)*activity);
     pleats.scale.z=.79+.021*activity+.264*lift;
    }
    shadows.add(x,ground,z,theta,.78,.82);
