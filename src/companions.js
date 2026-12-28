@@ -75,7 +75,7 @@ export function companions(scene,models,uniforms){
  const world=walkSurface(scene,models),mat=wardrobe(uniforms);
  const rig=new T.Group();scene.add(rig);
  const cast=[makeWalker(rig,mat,false),makeWalker(rig,mat,true)];
- const shadows=shadowPool(scene);
+ const shadows=shadowPool(scene),inverseTorso=new T.Quaternion();
  let prev=-100,theta=0,follow=0,activity=0,focusY=0,zoom=0,clearance=10,phase=0;
  function hide(){
   rig.visible=shadows.mesh.visible=false;prev=-100;activity=0;
@@ -113,7 +113,7 @@ export function companions(scene,models,uniforms){
    for(let i=0;i<2;i++){
     const leg=legs[i],track=leg.thigh.position.x*size;
     const sample=footstep(T.MathUtils.euclideanModulo(gait+i*.5,1),stride,activity,stair);
-    const advance=sample.advance+side*(i?.069:-.069)*(1-activity);
+    const advance=sample.advance+(girl?(i?.097:-.043):(i?-.057:.114))*(1-activity);
     const fx=x+advance*Z+track*X,fz=z+advance*X-track*Z;
     const reference=point(s+advance+lead).y+ground-p.y;
     let y=world.level(fx,fz,reference);
@@ -130,23 +130,31 @@ export function companions(scene,models,uniforms){
     const target=targets[i];
     plantFoot(legs[i],target.advance/size,(pelvis-target.ankle)/size,target.pitch);
     // Offset the relaxed knee and let the feet fall back into line in motion.
-    legs[i].thigh.rotation.z=(girl?(i?.003:.006):(i?.034:-.008))*(1-activity);
-    legs[i].foot.rotation.z=-legs[i].thigh.rotation.z;
+    const lean=(girl?(i?-.02:.021):(i?.012:-.039))*(1-activity);
+    legs[i].thigh.rotation.z=lean;
+    legs[i].calf.rotation.z=girl?-1.92*lean:0;
+    legs[i].foot.rotation.z=-lean-legs[i].calf.rotation.z;
     legs[i].blendHip();
-    legs[i].foot.rotation.y=(i?1:-1)*(.055+(girl?.11:i?.295:.157)*(1-activity));
+    legs[i].foot.rotation.y=(i?1:-1)*(.055+(girl?(i?.063:.143):(i?.322:.10))*(1-activity));
     poseArm(arms[i],girl,i,cycle,activity,breath);
    }
    body.rotation.set(.01+.045*activity+.052*stair,.077*cos(cycle)*activity-side*.091*(1-activity),
-    -.017*sin(cycle)*activity+.006*breath+side*.027*(1-activity));
+    -.017*sin(cycle)*activity+.006*breath+side*.036*(1-activity));
    body.position.y=.0035*breath;
    // Staggered glances and a small lag in the longer locks keep the pair independent.
    const glance=smoothstep(sin(time*.73+side*.44),.63,.98);
    const rest=1-activity;
-   const gaze=-side*(.03+.34*glance)+.032*sin(time*.63)+(girl?0:.24*rest*(1-glance));
-   head.rotation.set(.018*breath-.026*activity+.093*stair,gaze,
-    -side*(.042+(girl?.181:.141)*rest+.025*glance)+.012*sin(cycle)*activity);
+   // Keep the eye line level independently of the shoulder sway. A glance
+   // turns the head about the vertical axis, never into a mirrored pose.
+   const glanceYaw=-side*(.065+.285*glance);
+   const gaze=lerp(glanceYaw,girl?.038:.194,rest*(1-glance))+.022*sin(time*.63+side);
+   head.rotation.set(.013*breath-.022*activity+.088*stair,gaze,0,'YXZ');
+   inverseTorso.copy(body.quaternion).invert();
+   head.quaternion.premultiply(inverseTorso);
    if(curls){
-    curls.rotation.set(.065+.04*cos(cycle*2-.9)*activity,-head.rotation.y*.76,.066*sin(cycle-.5)*activity);
+    // Keep the longer strands hanging toward the shoulders as she tilts her head.
+    curls.rotation.set(.065+.04*cos(cycle*2-.9)*activity,-head.rotation.y*.76,
+      -.52*head.rotation.z+.054*sin(cycle-.5)*activity+.012*breath);
     // Raise the front hem with the leading leg. Widen its arc so the rear stays clear.
     const lift=clamp(-Math.min(legs[0].thigh.rotation.x,legs[1].thigh.rotation.x)-.36,0,.61);
     pleats.rotation.set(-.015*activity-.29*lift,.038*sin(cycle)*activity,.019*sin(cycle-.33)*activity);

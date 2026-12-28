@@ -66,7 +66,7 @@ export class Sculpt {
  block(x,y,z,w,h,d,col,kind=0){
   const r=Math.min(.009,h*.16);
   this.loft([[y-h/2,w*.43,d*.39,z,x],[y-h/2+r,w*.5,d*.5,z,x],
-   [y+h/2-r,w*.5,d*.5,z,x],[y+h/2,w*.43,d*.39,z,x],[y+h/2+.0003,.001,.001,z,x]],col,kind,16,.34);
+   [y+h/2-r,w*.5,d*.5,z,x],[y+h/2,w*.43,d*.39,z,x],[y+h/2+.0003,.001,.001,z,x]],col,kind,12,.34);
  }
  attach(parent,mat,x=0,y=0,z=0){
   const geom=new T.BufferGeometry();
@@ -110,6 +110,55 @@ export function wardrobe(uniforms){
     float w=clamp(fwidth(phase)*.45,.002,.22);
     return 1.-smoothstep(halfWidth-w,halfWidth+w,abs(fract(phase)-.5));
    }
+   // Work in the portrait's eye-line coordinates. Keep glints within the
+   // iris and fade sub-pixel details into the existing painted texture.
+   float spot(vec2 p,vec2 radii){
+    p/=radii;
+    return 1.-smoothstep(.12,1.,dot(p,p));
+   }
+   vec3 expression(vec2 p,float boy){
+    vec2 sampleAt=p;
+    // Keep the upper lid clear of the glasses and soften the smile corners.
+    sampleAt.y+=boy*(.63-.062*p.y)*(1.-smoothstep(5.,11.,abs(p.y)));
+    sampleAt.y-=boy*.105*(abs(p.x)-23.)*spot(vec2(abs(p.x)-25.,p.y+16.),vec2(21.,7.));
+    sampleAt.y-=(1.-boy)*.91*spot(p-vec2(0.,48.),vec2(28.,17.));
+    vec2 uv=(vec2(96.+192.*boy,320.)+1.36*sampleAt)/vec2(768.,640.);
+    float phase=mod(clock+.94*boy,3.89+.83*boy);
+    float blink=1.-smoothstep(.027,.112,abs(phase-2.47));
+    float scale=clamp(fwidth(p.y),.6,4.3);
+    vec3 c=texture2D(portraits,uv,-.56).rgb;
+    vec2 eye=p-vec2(sign(p.x)*mix(34.,25.,boy),0.);
+    float orbit=spot(eye,vec2(25.-5.*boy,17.-6.*boy));
+    if(abs(p.y)<20.){
+     // Closed lids are two columns to the right on the same row.
+     float lid=blink*(1.-smoothstep(13.,20.,abs(p.y)));
+     vec3 closed=texture2D(portraits,uv+vec2(.5,0.),-.39).rgb;
+     c+=orbit*(c-vec3(.57,.42,.39))*.084;
+     // Taper the outer eyelashes into the existing painted lash line.
+     float wing=smoothstep(50.,59.,abs(p.x));
+     float tip=abs(p.y+.6+3.*wing);
+     float lash=(1.-smoothstep(.22,1.1,tip/(3.7-3.3*wing+.15*scale)))
+      *smoothstep(48.,55.,abs(p.x))*(1.-smoothstep(57.,61.,abs(p.x)));
+     c=mix(c,vec3(.22,.101,.083),lash*(1.-boy));
+     float r=mix(10.,6.85,boy);
+     vec2 iris=eye/r;
+     float arc=spot(iris-vec2(.0,.56),vec2(.83,.47));
+     c+=vec3(.077,.04,.02)*arc;
+     float size=1.68-.61*boy;
+     float glint=spot(eye+vec2(.27,.24)*r,vec2(size+.22*scale));
+     float spark=spot(eye-vec2(.38,.25)*r,vec2(.61*size+.12*scale));
+     c=mix(c,vec3(1.,.986,.905),(.88-.33*boy)*min(1.,glint+.58*spark));
+     c=mix(c,closed,lid);
+    }
+    vec2 cheek=vec2(abs(p.x)-mix(41.,37.,boy),p.y-17.);
+    float warmth=spot(cheek,vec2(24.,13.))*(1.-.63*boy);
+    c+=vec3(.016,-.018,-.01)*warmth;
+    c+=vec3(.003,.019,.017)*spot(cheek,vec2(25.,11.))*boy;
+    c+=vec3(.038,.029,.023)*spot(cheek+vec2(4.,2.),vec2(4.2,1.75))*warmth;
+    float lip=spot(p-vec2(-1.5,mix(63.,55.,boy)),vec2(4.,1.42));
+    c+=vec3(.094,.084,.071)*lip*(1.-.84*boy);
+    return c;
+   }
    void main(){
     vec3 N=normalize(norm),V=normalize(cameraPosition-wp),L=normalize(vec3(-66.,130.,58.));
     if(dot(N,V)<0.)N=-N;
@@ -118,15 +167,16 @@ export function wardrobe(uniforms){
     float a=pattern.x,b=pattern.y;
     if(kind==6){
      // Vertex colours encode facial exposure, atlas column and soft edge.
-     vec2 uv=vec2((96.+192.*color.g+1.36*a)/768.,(320.+1.36*b)/640.);
-     float phase=mod(clock+.94*color.g,3.89+.83*color.g);
-     // Closed lids are two columns to the right, on the same row.
-     float blink=(1.-smoothstep(.025,.103,abs(phase-2.47)))*(1.-smoothstep(13.,20.,abs(b)));
-     vec3 face=texture2D(portraits,uv,-.37).rgb;
-     if(blink>0.)face=mix(face,texture2D(portraits,uv+vec2(.5,0.),-.37).rgb,blink);
-     c=mix(vec3(1.,.855,.763),face,color.b)*color.r;
+     vec3 face=expression(vec2(a,b),color.g);
+     c=mix(vec3(1.,.85,.749),face,color.b);
+     c*=mix(vec3(.44,.141,.068),vec3(1.),color.r);
     }
-    if(kind==8)c=texture2D(portraits,vec2(a,b),-.43).rgb*color;
+    if(kind==8){
+     float u=color.g,t=color.b;
+     float stroke=55.*u+2.6*sin(5.*t+2.*u);
+     float strand=(.052*sin(stroke)+.033*cos(1.7*stroke+3.*t))*(1.-smoothstep(.82,3.1,fwidth(stroke)));
+     c=texture2D(portraits,vec2(a,b),-.52).rgb*(color.r+strand);
+    }
     if(kind==4){
      float x=a*14.,y=b*4.2;
      c*=1.-.184*(stripe(x,.21)+stripe(y,.17));
@@ -152,17 +202,20 @@ export function wardrobe(uniforms){
     light+=streetLight(wp,N)*.51;
     if(kind==6||kind==1){
      vec3 fill=mix(vec3(1.0,.94,.918),vec3(.99,1.,1.),day)-night*vec3(.19,.168,.073);
-     light=mix(light,fill,kind==6?.66:.39);
+     light=mix(light,fill,kind==6?.72:.39);
     }
     float spec=clamp(dot(normalize(V+L),N),0.,1.);
     vec3 outColor=c*light;
     if(kind==6){
      // Shade the far cheek and jaw, preserving the painted irises.
-     outColor*=1.-.24*smoothstep(.39,.94,rim)-.065*smoothstep(.38,.93,-N.y);
+     float contour=smoothstep(.21,.86,rim)*smoothstep(14.,44.,b);
+     outColor*=vec3(1.034,1.,1.005)-vec3(.154,.265,.315)*smoothstep(.28,.94,rim)
+      -vec3(.053,.111,.151)*smoothstep(.31,.9,-N.y)-vec3(.23,.26,.26)*contour;
     }
     if(kind==8){
      outColor=c*mix(light,vec3(1.,.98,.973),.49-.25*night);
-     outColor+=vec3(.088,.071,.052)*pow(spec,11.);
+     float sheen=1.-smoothstep(.0,.26,abs(N.y-.39-.035*sin(color.g*53.+color.b*7.)));
+     outColor+=vec3(.083,.069,.056)*pow(spec,12.)+sheen*vec3(.081,.056,.036)*(.35+shine);
     }
     if(kind==2){
      // Fine variation across a lock and a soft, broken satin highlight.
@@ -170,8 +223,12 @@ export function wardrobe(uniforms){
      float gloss=exp(-pow(abs(N.y-.39+.045*streak)*4.7,2.));
      float filament=.5+.5*cos(125.664*a+2.*sin(6.*b)+streak);
      float weave=1.-smoothstep(.004,.027,fwidth(a));
-     outColor*=1.+.047*streak+weave*.135*(filament-.5);
-     outColor+=vec3(.18,.146,.122)*gloss*(.38+shine)*(.88+.37*filament*weave)+.068*pow(spec,7.);
+     outColor*=.95+.056*streak+weave*.18*(filament-.5);
+     outColor+=vec3(.159,.12,.101)*gloss*(.47+shine)*(.9+.58*filament*weave)+.049*pow(spec,7.);
+    }
+    if(kind==2||kind==8){
+     float edge=smoothstep(.13,.95,rim)*(.29+.71*max(N.y,0.));
+     outColor+=edge*mix(vec3(.36,.214,.135),vec3(.15,.192,.271),night);
     }
     if(kind==3)outColor+=.44*pow(spec,18.)+.095*rim;
     if(kind==5||kind==9)outColor+=vec3(.047,.042,.038)*rim;
