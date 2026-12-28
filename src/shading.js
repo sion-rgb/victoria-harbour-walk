@@ -214,9 +214,11 @@ export function worldMaterial(uniforms) {
     if(k==5){
       vec4 foliage=texture2D(leaves,coords);
       if(foliage.a<.435)discard;
-      c*=foliage.g;
+      // Translucent leaf edges still pick up skylight on the shaded side.
+      c*=.14+.88*foliage.g;
+      c+=pigment*vec3(.134,.194,.105)*(.3+.7*day)*foliage.a;
       float blade=smoothstep(.03,1.,coords.y);
-      c*=.69+blade*.56;
+      c*=.76+blade*.48;
       c+=vec3(.19,.161,.049)*sun*blade*(1.-night);
       c+=key*vec3(.216,.104,.011);
     }
@@ -402,4 +404,3 @@ export function worldMaterial(uniforms) {
    gl_FragColor=vec4(c,1.);
  }`});
 }
-

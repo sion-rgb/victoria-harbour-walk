@@ -28,11 +28,11 @@ const path=[
  [828,151.72,4.02],[812,147.2,4.04,.174,.048],[743,145.81,4.,.091,.032],
  [712,142.51,4.01,-.33,.089],[701,141.88,4.02],[694,145.5,4.13],[689,152.5,4.18,-1.27,.069],
  [690,176,4.18],[694,189,4.21,-2.31,.093],[702,195,4.2],[714,203,4.22,-2.516,.08],
- [727,211,4.51],[732,220,4.44,-2.193,.133],[740,224,4.62],[751,222,4.44],[758,221.5,4.28,-1.934,.233,10],
+ [727,211,4.51],[732,220,4.44,-2.193,.133],[740,224,4.62],[751,222,4.44],[758,221.5,4.28,-1.987,.123,10],
  [751,221,4.43,-.078,.035],[735,216,4.47],[714,201,4.23,.561,.077],[697,191,4.22],[687.2,182.6,4.17,1.02,.045],
  [678.1,171.1,4.11,.981,.025],[674.42,148.1,4.07],[667.51,137.3,4.06],[660,131.41,4.07,.031,.215],
  [653.5,128.89,4.08],[651,128.66,5.46],[649,128.5,6.61],[647.5,128.38,6.62],[646,128.26,7.28],[644,128.08,8.23],
- [642,127.91,9.02],[639,128.78,9.05,.138,.024],[607,125.4,9.05,-.773,.189],[577,122.9,9.05,-1.493,.172,11],
+ [642,127.91,9.02],[639,128.78,9.05,.138,.024],[607,125.4,9.05,-.773,.189],[577,122.9,9.05,-1.053,.045,11],
  [563,121.81,9.05,-1.208,.163],[546.3,120.3,9.05,-1.072,.226,12],
  [539,119.7,9.05,-.392,.098],[524,118.55,9.05,-.065,.027],[517.9,118.7,9.05],
  [513,121.9,9.05],[510.56,126.05,9.05,-.297,-.076,13],[508.58,133.1,9.05,-.704,-.06],
@@ -55,21 +55,30 @@ for(let [i,[e,n,h,yaw,pitch,id]] of path.entries()){
  if(id!==undefined)trip[id]=key;
  guide.push(key);
 }
-export function point(s){
+function station(s){
  let i=1;while(i<distances.length-1&&distances[i]<s)i++;
  let f=(s-distances[i-1])/(distances[i]-distances[i-1]);
  return vertices[i-1].clone().lerp(vertices[i],T.MathUtils.clamp(f,0,1));
 }
+export function point(s){
+ const p=station(s);
+ // Stay on the footway at the angled corner of the Space Museum pool.
+ // Turn before the last pier of the covered walkway.
+ const turn=trip[10][2];
+ p.x-=1.12*T.MathUtils.smoothstep(s,1212,1217)*(1-T.MathUtils.smoothstep(s,1223,1232));
+ p.z-=1.58*T.MathUtils.smoothstep(s,turn-6,turn)*(1-T.MathUtils.smoothstep(s,turn,turn+6));
+ return p;
+}
 // Offset the two-person lane around the museum planters, benches and stair rails.
 // Stations and the first-person view keep their original distances along the route.
 export function pairPoint(s){
- const p=point(s);
+ const p=station(s);
  const ease=(a,b,c,d)=>T.MathUtils.smoothstep(s,a,b)*(1-T.MathUtils.smoothstep(s,c,d));
  if(s>1198&&s<1245){
    // A rounded turn on the open side of the Space Museum forecourt.
    const turn=s-trip[10][2];
    p.x-=2.6*ease(1199,1211,1226,1245)+3.8*ease(1199,1211,trip[10][2]-2.7,trip[10][2]+2.7);
-   if(Math.abs(turn)<2.7)p.z=point(trip[10][2]-2.7).z+1.72*Math.cos(turn*Math.PI/5.4);
+   if(Math.abs(turn)<2.7)p.z=station(trip[10][2]-2.7).z+1.72*Math.cos(turn*Math.PI/5.4);
  }
  const offset=-1.45*ease(1294,1304,1317,1330)+.58*ease(1350,1357,1361,1367)
     +1.09*ease(1503,1517,1527,1546)+.36*ease(1558,1563,1576,1581);
@@ -85,7 +94,7 @@ export function framingAt(s,aspect){
  let a=guide[i-1],b=guide[i],f=T.MathUtils.smootherstep(s,a[2],b[2]);
  let yaw=T.MathUtils.lerp(a[3],b[3],f);
  const portrait=1-T.MathUtils.smoothstep(aspect,.49,1.);
+ yaw+=.144*portrait*(1.-T.MathUtils.smoothstep(Math.abs(s-trip[11][2]),.45,10));
  yaw+=.143*portrait*(1.-T.MathUtils.smoothstep(Math.abs(s-trip[13][2]),.45,7.4));
  return [yaw,T.MathUtils.lerp(a[4],b[4],f)];
 }
-

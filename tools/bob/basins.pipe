@@ -1,0 +1,7 @@
+# Granite coping and recessed light housings on the two plaza pools.
+# The long axis follows a pool edge. Height zero is the water line.
+def run(points) = extrude2d(points,-.5,.5) | rot(90,0,0)
+poolStone = run([(-.175,-.514),(.175,-.514),(.175,.128),(.152,.151),(-.152,.151),(-.175,.128)])
+waterline = run([(-.173,.012),(-.189,.021),(-.189,.042),(-.173,.051),(-.148,.051),(-.148,.012)])
+spout = revolve([(0,-.051),(.125,-.051),(.125,.017),(.09,.045),(.059,.052),(.059,.071),(0,.071)],segs=12)
+jetRing = pipe(.104,.071,.025,z0=.031,segs=12)

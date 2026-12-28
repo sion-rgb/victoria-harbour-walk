@@ -1,5 +1,7 @@
 import * as T from 'three';
-import { Batch, V, STEEL, LAMP, TAU, sin, cos, rng, tint, compact, WOOD, LEAF } from './kit.js';
+import {plaza} from './basins.js';
+import {place as mount} from './bob.js';
+import { Batch, Sectors, V, STEEL, LAMP, TAU, sin, cos, rng, tint, compact, WOOD, LEAF } from './kit.js';
 const pt=(e,n,h)=>V(n,h-1.38,e);
 const cp=(v,y)=>V(v.x,v.y+y,v.z);
 const rad=rng(40014);
@@ -16,12 +18,14 @@ const sections=[
  [[896,120.7,4.81],[890,122.4,4.8],[886,125.3,4.73],[860,153.9,3.95]]
 ];
 function barriers(scene,mat){
+ const cells=new Sectors(68);
  const silver=0xb7b9b3,gray=0x8b8f90;
  for(const [index,shape] of sections.entries()){
   const avenue=index!==0&&index!==3;
-  const points=shape.map(q=>pt(...q)),g=new Batch();
+  const points=shape.map(q=>pt(...q));
   for(let i=1;i<points.length;i++){
    const a=points[i-1],b=points[i],l=a.distanceTo(b),n=Math.max(1,Math.round(l/1.94));
+   const g=cells.at((a.x+b.x)/2,(a.z+b.z)/2);
    let dir=b.clone().sub(a).normalize(),side=V(-dir.z,0,dir.x);
    function place(v,h,d=0){return cp(v,h).addScaledVector(side,d)}
    const rail=(h,r,metal,color=silver,off=0)=>g.pole(place(a,h,off),place(b,h,off),r,color,metal,r,9,true);
@@ -31,13 +35,15 @@ function barriers(scene,mat){
    for(let j=1;j<6;j++)rail(.157+j*.129,.012,STEEL,silver,.013*j);
    for(let j=0;j<n;j++){
      const base=a.clone().lerp(b,j/n);
-     g.pole(cp(base,-.12),cp(base,.16),.081,gray,STEEL,.078,8);
-     g.pole(cp(base,.076),place(base,1.1,.095),.048,gray,STEEL,.042,8);
-     if(!avenue)g.pole(cp(base,.023),cp(base,.062),.122,0x797c80,STEEL,.11,8,true);
+     const fit=mount(g,base.x,base.y,base.z,Math.atan2(dir.x,dir.z));
+     fit('rake',gray,STEEL);
+     fit('saddle',0x858585,STEEL);
+     if(compact)g.post(base.x,base.y-.055,base.z,.092,.21,0x656b72,STEEL,.066,7,true);
+     else fit('shoe',avenue?0x948678:0x737e83,STEEL);
    }
   }
-  g.mesh(mat,scene,'Promenade railing '+index);
  }
+ return cells.finish(scene,mat,'Promenade railing',compact?112:173);
 }
 // Fan palms beside the twin reflecting pools.
 function palms(g,b,h){
@@ -78,30 +84,27 @@ function trees(g,b,h){
  }
 }
 function landscaping(scene,mat){
- let g=new Batch();
+ const plants=new Sectors(53);
  for(let i=0;i<8;i++)for(let sign of [-1,1]){
-    const e=525.5+i*5.68+sign*4.71,n=177.8-i*4.52+sign*5.9;
-    palms(g,pt(e,n,4.13),rad(6.9,9.31));
+    const p=plaza(i>>2,sign*6.64,((i%4)-1.5)*7.25);
+    p.y=i<4?2.81:2.74;
+    palms(plants.at(p.x,p.z),p,rad(6.9,9.31));
  }
  for(let [e,n] of [[524,199],[531,196],[537,193],[542,189],[549,187],[555,184],[562,178],[565,172],[571,169],[574,165],[577,157],[584,149],[580,150],[514,206],[497,208]]){
-   trees(g,pt(e,n,4.13),rad(5.2,8.72));
+   trees(plants.at(n,e),pt(e,n,4.13),rad(5.2,8.72));
  }
- g.mesh(mat,scene,'Cultural centre plaza');
- g=new Batch();
  for(let [e,n] of [[845,163],[852,169],[848,176],[837,174],[807,155.1],[786,152],[765,151],[744,148],[738,148],[671,167],[685,185],[713,214],[719,217],[804,241],[810,242],[816,246]]){
-   trees(g,pt(e,n,4),rad(4.6,7));
+   trees(plants.at(n,e),pt(e,n,4),rad(4.6,7));
  }
- g.mesh(mat,scene,'Museum trees');
- g=new Batch();
  for(let e=1274;e<1640;e+=14){
    if([1344,1358,1414,1484].includes(e))continue;
    const b=pt(e,.894*(e-1290)+484.2,4.06);
-   trees(g,b,rad(4.4,6.46));
+   trees(plants.at(b.x,b.z),b,rad(4.4,6.46));
  }
- g.mesh(mat,scene,'East promenade');
+ return plants.finish(scene,mat,'Promenade trees',compact?123:190);
 }
 // Legible replacement for the 4.14 m wayfinding panel on the model, between the two blue posts.
-function sign(scene){
+function sign(scene,mat){
  const bitmap=document.createElement('canvas');bitmap.width=1536;bitmap.height=174;
  const c=bitmap.getContext('2d');
  const grad=c.createLinearGradient(0,0,0,174);grad.addColorStop(0,'#225a89');grad.addColorStop(.48,'#3977a3');grad.addColorStop(1,'#244f7c');
@@ -115,27 +118,56 @@ function sign(scene){
  let map=new T.CanvasTexture(bitmap);map.anisotropy=4;map.colorSpace=T.SRGBColorSpace;
  const panel=new T.Mesh(new T.PlaneGeometry(4.126,.462),new T.MeshBasicMaterial({map}));
  panel.position.copy(pt(450.301,189.204,5.972));panel.rotation.y=1.13;scene.add(panel);
+ const g=new Batch(),p=panel.position;
+ const angle=panel.rotation.y+Math.PI/2;
+ // In this frame -X points toward the forecourt and +Z follows the sign.
+ const fit=mount(g,p.x,p.y,p.z,angle);
+ fit('panelCase',0x183e64,STEEL,.089);
+ fit('transom',0x35536b,STEEL,.063,-.263,0,.93,.59,4.23);
+ fit('stripLight',0xffe8bd,LAMP,.075,-.306,0,.7,.69,3.94);
+ for(const d of [-1,1]){
+  const z=2.307*d;
+  fit('plinth',0x576779,STEEL,-.014,2.282-p.y,z);
+  for(const h of [2.61,3.17,4.211,4.661])fit('pierCollar',0x8b9a9d,STEEL,-.014,h-p.y,z);
+  const bracket=mount(g,p.x+d*2.114*cos(1.13),4.013,p.z-d*2.114*sin(1.13),angle+d*Math.PI/2);
+  bracket('knee',0x305876,STEEL,0,0,-.012*d,.455,.361,.942);
+ }
+ // The soffit slopes down towards the walkway. The survey is expressed in
+ // metres above water, while the printed panel uses street datum elevations.
+ const roof=mount(g,p.x,0,p.z,angle);
+ const height=(x,z)=>4.829-.051*x+.012*z;
+ for(let i=-6;i<=5;i++){
+   const x=.35+i*.86;
+   roof('joist',0x9babae,STEEL,-x,height(x,0)-.037,0,1,1,10.12);
+ }
+ for(const x of [-3.11,-1.39,1.21,2.93])for(const z of [-3.72,-1.266,1.266,3.72]){
+   const y=height(x,z)-.101;
+   roof('housing',0xa9afb1,STEEL,-x,y,z);
+   roof('diffuser',0xfff3d2,LAMP,-x,y-.053,z);
+ }
+ for(let i=-3;i<=3;i++){
+   const z=i*2.36;
+   roof('blade',0x515653,STEEL,8.31,3.512,z,.793,2.384,1.16);
+   roof('coping',0xeee6ce,STEEL,8.339,4.524,z+1.18,.68,.76,2.36);
+   roof('stripLight',0xffdeb2,LAMP,8.207,4.439,z+1.18,.82,.87,1.97);
+ }
+ g.mesh(mat,scene,'Pier wayfinding');
 }
 // Local axes are parallel and perpendicular to the boarding islands.
 // Parked and moving double deckers use the same two floors and window bays.
 export function doubleDecker(mat,scene,body,name){
  const glass=19,paint=11,steel=STEEL;
-  const g=new Batch();
+  const g=new Batch(),fit=mount(g,0,0,0);
   function row(y,r,d,front){
     return [V(-r,y,d-.22),V(-r+.19,y,d),V(r-.19,y,d),V(r,y,d-.22),V(r,y,-front+.31),V(r-.24,y,-front),V(-r+.24,y,-front),V(-r,y,-front+.31)];
   }
-  const strips=[[.27,1.17,5.95,5.79],[.39,1.23,5.96,5.89],[1.09,1.249,5.96,5.9],[2.16,1.245,5.96,5.94],[2.83,1.231,5.96,5.89],[4.03,1.221,5.9,5.76],[4.215,1.193,5.84,5.62],[4.32,1.05,5.8,5.53]];
-  const rings=strips.map(q=>row(...q));
-  for(let i=1;i<rings.length;i++){
-   let win=i===3||i===5;
-   g.loft(rings[i-1],rings[i],win?0x17232c:body,win?glass:paint,i===rings.length-1,1.,1.);
-  }
+  fit('coach',body,paint);fit('deckBelt',body,paint);fit('coachRoof',body,paint);
+  g.loft(row(1.028,1.222,5.90,5.91),row(2.202,1.216,5.89,5.90),0x17232c,glass);
+  g.loft(row(2.744,1.215,5.84,5.91),row(4.072,1.184,5.69,5.84),0x17232c,glass);
   for(let k of [-1,1]){
    for(let z of [-3.39,2.39,3.83]){
-     const q=t=>V(k*t,.499,z);
-     g.pole(q(1.04),q(1.278),.5,0x191921,0,.5,15,true);
-     g.pole(q(1.28),q(1.298),.289,0x858582,steel,.29,11,true);
-     g.pole(q(1.29),q(1.316),.134,0x48464b,0,.129,9,true);
+     fit('tyre',0x191921,0,k*1.115,.499,z,1.44,1.49,1.49);
+     fit('rim',0x858582,steel,k*1.115,.499,z,1.49,1.49,1.49);
    }
    for(let z=-5.59;z<5.75;z+=1.24){
      for(const h of [1.62,3.43]){
@@ -145,11 +177,11 @@ export function doubleDecker(mat,scene,body,name){
    }
    for(let i=0;i<11;i++)g.box(k*1.262,.49+.069*i,5.02,.028,.051,1.25,0x342d34);
    g.box(k*1.259,2.265,0,.035,.049,11.36,0xc9c5bd,paint);
-   g.box(k*.856,.675,-5.907,.437,.129,.092,0xffecbc,LAMP);
+   g.box(k*.856,.675,-5.965,.437,.129,.092,0xffecbc,LAMP);
    g.box(k*.94,.88,5.943,.137,.767,.086,0xc72113,4);
    g.pole(V(k*1.14,2.34,-5.74),V(k*1.48,2.39,-6.13),.045,0x262936,0,.038,5);
-   g.box(k*1.49,2.26,-6.11,.18,.38,.147,0x262731);
-   for(let z of [-4.81,.41]){
+   fit('mirrorPod',0x262731,0,k*1.49,2.26,-6.11,1,2.7,1.2);
+   if(k<0)for(let z of [-4.81,.41]){
      g.box(-1.268,1.393,z,.043,1.974,1.12,0x191d22,glass);
      g.box(-1.291,1.393,z,.033,1.978,.062,0x242022);
    }
@@ -157,18 +189,23 @@ export function doubleDecker(mat,scene,body,name){
   for(let z=-4.73;z<=4.73;z+=.19)g.box(1.26,.716,z,.019,.017,.154,0xa69d92,steel);
   g.box(0,1.625,5.964,2.352,.837,.07,body,paint);
   for(let j=0;j<7;j++)g.box(0,.667+.064*j,5.97,1.19,.032,.031,0x1e2428);
-  g.box(0,4.365,.74,1.781,.186,5.635,0x8d9094,steel);
-  g.box(0,2.49,-5.939,2.09,.562,.033,0x151722);
+  fit('acCase',0x8d9094,steel);
+  for(const k of [-1,1])for(let i=0;i<7;i++)
+    g.box(k*.424,4.565,-.85+i*.55,.68,.026,.07,0x414855,steel);
+  g.box(0,2.49,-5.988,2.09,.562,.033,0x151722);
   g.box(0,.535,5.975,.55,.145,.061,0xeaba43,paint);
-  for(let i=0;i<15;i++)g.box((i-7)*.111,2.478,-5.966,.06,rad(.039,.198),.025,0xfa9729,4);
+  for(let i=0;i<15;i++)g.box((i-7)*.111,2.478,-6.01,.06,rad(.039,.198),.025,0xfa9729,4);
   return g.mesh(mat,scene,name);
 }
 function terminus(scene,mat){
+ const buses=[];
  for(let [a,b,body] of [[208,476,0xb02323],[202.65,481,0xbea47d],[197.46,472,0x9c2428],[187.05,478,0xb69972],[181.85,475,0xb82829]]){
   const bus=doubleDecker(mat,scene,body,'Pier terminus');
   bus.position.copy(pt(.78*a+.626*b,-.626*a+.78*b,3.735));
-  bus.rotation.y= .8945;
+  bus.rotation.y=.8945;buses.push(bus);
  }
+ const range=compact?145:210;
+ return eye=>{for(const bus of buses)bus.visible=bus.position.distanceToSquared(eye)<range*range};
 }
 // Close the back of the recessed arcade at its interior return. The source
 // model contains the outer envelope and no shop interiors behind the columns.
@@ -180,12 +217,15 @@ function gallery(scene,mat){
     const z=lo+i*3.21;
     const a=back-.29;
     g.face([V(a,4,z),V(a,4,z+3.2),V(a,10.56,z+3.2),V(a,10.56,z)],0x503f36,38,2,2,i+.4);
-    g.box(a-.13,7.47,z,.36,7.21,.106,0x4b4441,11);
+    const fit=mount(g,a-.13,3.942,z,0,1,1,.65);
+    fit('arcadePost',0x4b4441,11);fit('postTrim',0xbd8f55,12);
+    for(const u of [.08,1.63,3.12])mount(g,a-.055,7.25,z+u)('blade',0x7a654d,STEEL,0,0,0,.65,6.52,.56);
     g.box(a-.17,10.83,z+1.6,.265,.079,3.2,0xffe0ad,LAMP);
  }
  for(let n=243;n<274;n+=5.8){
     for(let e of [1107,1122]){
-      g.post(n,12.14,e,.148,.071,0xffe8cd,LAMP,.154,10,true);
+      const fit=mount(g,n,12.19,e);
+      fit('soffit',0x8f7964,STEEL);fit('downlight',0xffe8cd,LAMP);
     }
  }
  g.mesh(mat,scene,'Arcade');
@@ -199,5 +239,8 @@ function inland(scene,mat){
 }
 export function quayside(scene,mat){
  inland(scene,mat);
- barriers(scene,mat);landscaping(scene,mat);sign(scene);terminus(scene,mat);gallery(scene,mat);
+ const rail=barriers(scene,mat),trees=landscaping(scene,mat);
+ const buses=terminus(scene,mat);
+ sign(scene,mat);gallery(scene,mat);
+ return eye=>{rail(eye);trees(eye);buses(eye)};
 }

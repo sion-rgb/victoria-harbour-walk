@@ -1,0 +1,35 @@
+# Local +Y follows a facade run in the Hong Kong grid. Section origin on wall.
+# Rounded folded metal profiles, scaled per measured edge. The exposed face is -X.
+def run(points) = extrude2d(points,-.5,.5) | rot(90,0,0)
+cornice = run([(.055,-.108),(-.073,-.108),(-.073,-.07),(-.17,-.036),(-.17,.049),(-.14,.08),(.055,.08)])
+drip = run([(.025,-.032),(-.086,-.032),(-.106,-.003),(-.091,.038),(.025,.038)])
+blade = extrude2d([(.058,-.052),(-.157,-.052),(-.18,-.027),(-.18,.027),(-.157,.052),(.058,.052)],-.5,.5)
+fin = extrude2d([(.042,-.046),(-.205,-.04),(-.231,0),(-.205,.04),(.042,.046)],-.5,.5)
+transom = run([(.08,-.048),(-.103,-.048),(-.125,-.017),(-.125,.055),(.08,.055)])
+# Tapered cladding return and gold reveals under the Dockside arcade.
+arcadePost = loft([(0,rect2d(.45,.41,r=.045,segs=2)),(.12,rect2d(.45,.41,r=.045,segs=2)),(.18,rect2d(.398,.358,r=.038)),(6.86,rect2d(.398,.358,r=.038)),(7.05,rect2d(.49,.45,r=.046))],segs=12)
+postTrim = join([box(.43,.386,.064,z0=t) for t in [.165,6.779]])
+soffit = revolve([(0,-.086),(.088,-.086),(.18,-.028),(.204,.018),(.193,.065),(0,.065)],segs=12)
+downlight = cyl(.119,.041,z0=-.107,segs=12)
+# Bronze clock bezel and inner bead, both perpendicular to the tower wall.
+bezel = revolve([(1.53,-.194),(1.607,-.213),(1.69,-.155),(1.71,-.046),(1.754,-.046),(1.754,.055),(1.565,.055),(1.53,-.051),(1.53,-.194)],segs=48) | rot(0,90,0) | smooth()
+bead = torus(1.553,.037,segs=48,rings=6) | rot(0,90,0) | move(-.198,0,0) | smooth()
+# Stepped trim on the observation deck, and suspended linear light housings.
+coping = run([(.06,-.134),(-.063,-.134),(-.163,-.076),(-.163,.048),(-.134,.078),(.06,.078)])
+stripLight = run([(.01,-.021),(-.065,-.021),(-.071,.015),(.01,.015)])
+# A cast edge enclosure behind the blue direction board.
+panelCase = box(.147,4.162,.514) | bevel(all,.016,segs=1)
+# Cast bases, stainless protectors and coves around the two surveyed columns.
+plinth = revolve([(.201,0),(.303,0),(.303,.06),(.283,.095),(.275,.289),(.26,.33),(.201,.33),(.201,0)],segs=20) | smooth()
+pierCollar = revolve([(.21,0),(.263,0),(.268,.019),(.268,.042),(.26,.056),(.26,.083),(.274,.094),(.274,.112),(.21,.112),(.21,0)],segs=24) | smooth()
+# Flanged joists and prismatic lights under the sloping boarding arcade.
+joist = run([(-.044,.039),(-.044,-.021),(-.068,-.021),(-.068,-.042),(.068,-.042),(.068,-.021),(.044,-.021),(.044,.039)])
+housing = box(.217,1.36,.097) | bevel(all,.013,segs=1)
+diffuser = box(.161,1.22,.041) | bevel(all,.014,segs=2)
+# Slender folded bronze screen in front of the retail plant rooms.
+louvre = extrude2d([(.092,-.036),(-.196,-.036),(-.23,-.017),(-.23,.011),(-.172,.032),(.092,.032)],-.5,.5)
+# Pier and glazed footbridge gussets.
+knee = extrude2d([(0,0),(.09,0),(.29,.35),(.68,.63),(1,.765),(1,.845),(0,.845)],-.057,.057) | rot(90,0,0)
+vent = join([box(.09,1,.04,at=(0,0,i*.112)) for i in range(5)])
+# Bronze outer plates for the Avenue shade roots.
+flange = box(.194,.201,.07) | bevel(vertical,.038,segs=2)

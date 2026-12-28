@@ -79,7 +79,15 @@ void main(){
   float dusk=1.-day;
   float glass=smoothstep(.018,.113,rgb.b-rgb.r)*smoothstep(.05,.19,bright);
   float wash=exp(-.06*max(0.,wp.y-6.));
-  c+=pane*vec3(.021,.04,.056)*day;
+  // Grazing reflections are limited to cool glazing in the survey photo.
+  // Keep masonry and photographed signs intact as the camera moves.
+  float windowMask=glass*(1.-smoothstep(.06,.42,abs(n.y)));
+  vec3 reflected=reflect(-v/dist,n);
+  float grazing=1.-clamp(dot(n,v/dist),0.,1.);
+  float sky=smoothstep(-.065,.18,reflected.y);
+  vec3 tint=period(vec3(.95,.63,.45),vec3(.74,.86,.99),vec3(.105,.16,.258));
+  c=mix(c,tint,windowMask*sky*(.038+.166*grazing*grazing));
+  c+=pane*vec3(.019,.036,.05)*day;
   if(mall>.5){
     // Follow the actual podium, recessed shopfront and soffit heights.
     float lower=1.-smoothstep(11.5,12.4,wp.y);
@@ -167,16 +175,17 @@ function read(bytes,meta,count,width,repeat){
  geo.setAttribute('position',new T.BufferAttribute(verts,3));geo.setAttribute('uv',new T.BufferAttribute(uv,2));
  geo.computeBoundingSphere();return geo;
 }
-// The road and street furniture layers cover a whole 750 x 600 metre map sheet.
+// Terrain, roads and street furniture cover whole 750 x 600 metre map sheets.
 // Split their indices into local cells while sharing the texture and vertex buffers.
-function subdivide(geo,limited){
+function subdivide(geo,metres){
  const a=geo.attributes.position,ids=geo.index.array;
- if(!limited||ids.length<18000)return [geo];
+ if(!metres||ids.length<18000)return [geo];
+ const span=metres*3;
  const cells=new Map();
  const q=new T.Vector3();
  for(let i=0;i<ids.length;i+=3){
    const u=ids[i],v=ids[i+1],w=ids[i+2];
-   const key=Math.floor((a.getX(u)+a.getX(v)+a.getX(w))/210)*1000+Math.floor((a.getZ(u)+a.getZ(v)+a.getZ(w))/210);
+   const key=Math.floor((a.getX(u)+a.getX(v)+a.getX(w))/span)*1000+Math.floor((a.getZ(u)+a.getZ(v)+a.getZ(w))/span);
    let cell=cells.get(key);
    if(!cell){cell={idx:[],box:new T.Box3()};cells.set(key,cell)}
    cell.idx.push(u,v,w);
@@ -191,34 +200,65 @@ function subdivide(geo,limited){
 // Keep small atlases for the full route. Only the nearest buildings need the larger
 // images. Decode a bounded number at a time and release them after walking away.
 let jobs=0;
+const pending=[],frustum=new T.Frustum(),projection=new T.Matrix4(),sight=new T.Ray();
 function detail(model,near){
- const {layers}=model;
  model.near=near;
- for(const layer of layers){
-   const {m,low,full,pending,decodeHigh}=layer;
+ for(const layer of model.layers){
+   const {m,low,full,bounds}=layer;
    if(!near){
      if(full){m.uniforms.atlas.value=low;full.dispose();full.image.close();layer.full=null}
-     continue;
+   }else if(!full&&!layer.pending&&!layer.failed){
+     // Some facades use twenty separate atlases. After a station change,
+     // decode the one under the lens first, then the rest of the frontage.
+     layer.priority=bounds.distanceToPoint(sight.origin)+
+       (sight.intersectsBox(bounds)?0:frustum.intersectsBox(bounds)?160:320);
+     pending.push(layer);
    }
-   if(full||pending||jobs>=(compact?1:3)||layer.failed)continue;
+ }
+}
+function upgrade(){
+ const slots=(compact?1:3)-jobs;
+ if(!slots||!pending.length)return;
+ pending.sort((a,b)=>a.priority-b.priority);
+ for(let i=0;i<Math.min(slots,pending.length);i++){
+   const layer=pending[i];
    jobs++;layer.pending=true;
-   decodeHigh().then(t=>{
-     if(model.near){layer.full=t;m.uniforms.atlas.value=t}
+   layer.decodeHigh().then(t=>{
+     if(layer.model.near){layer.full=t;layer.m.uniforms.atlas.value=t}
      else{t.dispose();t.image.close()}
    }).catch(()=>{layer.failed=true}).finally(()=>{jobs--;layer.pending=false});
  }
 }
 export function cull(models,camera){
  const p=camera.position;
+ camera.getWorldDirection(sight.direction);
+ sight.origin.copy(p);
+ frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ pending.length=0;
  for(const model of models){
    const {group,box,limit}=model;
    const distance=box.distanceToPoint(p);
    group.visible=distance<(limit||680);
    if(model.layers.length)detail(model,distance<(compact?(model.near?106:82):(model.near?155:123)));
-   if(!limit||!group.visible)continue;
+   if(!group.visible)continue;
    for(const mesh of group.children){
      const sphere=mesh.geometry.boundingSphere;
-     mesh.visible=p.distanceToSquared(sphere.center)<(limit+sphere.radius)**2;
+     mesh.visible=!limit||p.distanceToSquared(sphere.center)<(limit+sphere.radius)**2;
+   }
+ }
+ upgrade();
+}
+// A long, thin tile often has a bounding sphere hundreds of metres wider
+// than the visible ground. Test world-space boxes only for the main view,
+// after shadows and the wider harbour reflection. cull() resets them first.
+export function clipSurvey(models){
+ for(const {group,box} of models){
+   if(!group.visible)continue;
+   if(!frustum.intersectsBox(box)){group.visible=false;continue}
+   if(group.children.length===1)continue;
+   for(const mesh of group.children){
+     const bounds=mesh.geometry.boundingBox;
+     if(mesh.visible&&bounds&&!frustum.intersectsBox(bounds))mesh.visible=false;
    }
  }
 }
@@ -244,6 +284,7 @@ export async function survey(scene,skyline,uniforms,progress){
    const quality=compact&&!phoneAssets?(pier?.65:.45):1;
    const limit=/^I(35250|36000)/.test(meta.id)?179:type==='G'?164:type==='V'?126:0;
    const box=new T.Box3(new T.Vector3(meta.lo[1],meta.lo[2],meta.lo[0]),new T.Vector3(meta.hi[1],meta.hi[2],meta.hi[0]));
+   const model={group,meta,reflect,box,limit,layers,near:false};
    let pointer=4+size;
    for(const [b,p,n,bytesPerIndex,rep,w,h] of meta.headers){
       // Keep only each compressed picture for later upgrades, not its entire pack.
@@ -263,10 +304,11 @@ export async function survey(scene,skyline,uniforms,progress){
        void main(){surfaceUV=uv;wp=position;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
        fragmentShader:shader
       });
-      if(adaptive)layers.push({m,low:tex,decodeHigh:()=>surface(pictured,rep,w,h,quality)});
-      for(const cell of subdivide(geo,limit)){const mesh=new T.Mesh(cell,m);mesh.name=meta.id;group.add(mesh);}
+      if(type==='B')geo.computeBoundingBox();
+      if(adaptive)layers.push({m,model,bounds:geo.boundingBox,low:tex,decodeHigh:()=>surface(pictured,rep,w,h,quality)});
+      for(const cell of subdivide(geo,limit?70:type==='T'?225:0)){const mesh=new T.Mesh(cell,m);mesh.name=meta.id;group.add(mesh);}
    }
-   (reflect?skyline:scene).add(group);groups.push({group,meta,reflect,box,limit,layers,near:false});progress(++loaded,total);
+   (reflect?skyline:scene).add(group);groups.push(model);progress(++loaded,total);
  }
  async function worker(){
    while(active<entries.length){
@@ -286,4 +328,3 @@ export async function survey(scene,skyline,uniforms,progress){
  if(loaded!==total)throw new Error('Incomplete survey');
  return groups;
 }
-

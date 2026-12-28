@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {survey,cull} from './survey.js';
+import {survey,cull,clipSurvey} from './survey.js';
 import {point,trip,length,framingAt} from './route.js';
 import {texture} from './kit.js';
 import {compact,lite,markBoot} from './assets.js';
@@ -8,6 +8,8 @@ import {worldMaterial,surfaces} from './shading.js';
 
 import {sunShadows} from './sun.js';
 import {promenadeLights} from './lamps.js';
+import {reflectingPools} from './pools.js';
+import {architecture} from './architecture.js';
 import {quayside} from './quayside.js';
 import {avenue} from './avenue.js';
 import {traffic} from './boats.js';
@@ -275,11 +277,13 @@ async function boot(){
  const shadows=sunShadows(renderer,scene,uniforms);
  const world=worldMaterial(uniforms);makeSky(skyline,uniforms);
  const water=makeWater(scene,uniforms,renderer,camera,skyline);
- quayside(scene,world);
- promenadeLights(scene,world,uniforms);
+ const facades=architecture(scene,world);
+ const promenade=quayside(scene,world);
+ const fixtures=promenadeLights(scene,world,uniforms);
  const details=avenue(scene,world,uniforms);
  const ships=traffic(skyline,world,uniforms,water);
  const models=await survey(scene,skyline,uniforms,(n,total)=>{$('loading').querySelector('small').textContent='載入海旁三維地圖　'+Math.round(n*100/total)+'%'});
+ const pools=reflectingPools(scene,models,world,uniforms,renderer,camera);
  const height=groundSampler(models);
  pair=companions(scene,models,uniforms);
  const crowds=visitors(scene,world,height);
@@ -296,9 +300,11 @@ async function boot(){
  function frame(now){
    if(halted)return;
    let dt=last?Math.min(.095,(now-last)/1000):1/60;last=now;
-   update(dt);ships(time);crowds(s,camera.position,time,following?.targets);cars(camera.position,time);cull(models,camera);details(1378-camera.position.z);shadows(camera);
+   update(dt);ships(time,camera.position);crowds(s,camera.position,time,following?.targets);cars(camera.position,time);cull(models,camera);
+   facades(camera.position);promenade(camera.position);fixtures(camera.position);
+   details(1378-camera.position.z);shadows(camera);
    renderer.info.reset();
-   water.render();renderer.render(scene,camera);
+   pools();water.render();clipSurvey(models);renderer.render(scene,camera);
    if(tick++%8===0){
     const {memory,render}=renderer.info;
     window.__THREE_GAME_DIAGNOSTICS__={renderer:{calls:render.calls,triangles:render.triangles,geometries:memory.geometries,textures:memory.textures,programs:renderer.info.programs.length,dpr:renderer.getPixelRatio()},models:models.length,point:camera.position.toArray(),walk:s,view:[look,pitch],clock:time,mode,

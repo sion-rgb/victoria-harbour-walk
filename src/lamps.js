@@ -1,5 +1,6 @@
 import * as T from 'three';
-import {Batch,Lights,V,STEEL,LAMP,rgb} from './kit.js';
+import {place} from './bob.js';
+import {Sectors,compact,Lights,V,STEEL,LAMP,rgb} from './kit.js';
 
 // One world-space light map for lamps, shopfronts and the pools of light
 // under the trees. Generate once in metre cells instead of hundreds of
@@ -15,7 +16,7 @@ vec3 streetLight(vec3 pos,vec3 normal){
 }`;
 
 export function promenadeLights(scene,material,uniforms){
- const lamps=new Lights(),g=new Batch();
+ const lamps=new Lights(),cells=new Sectors(94);
  const w=1536,h=1024,buffer=new Uint8Array(w*h*4);
  function pool(p,r,power=1,tint=0xffcd8d){
    const cx=p.z-256,cy=p.x,col=rgb(tint);
@@ -31,12 +32,12 @@ export function promenadeLights(scene,material,uniforms){
  const glow=(p,s=2.4,c=0xffdaa4,power=1.42)=>lamps.add(p,s,c,power);
  function lantern(e,n,y,tall=4.28,colour=0xffd49b){
    const p=V(n,y+tall,e);
-   const post=(a,r,l,col,type=STEEL,upper=r)=>g.post(n,y+a,e,r,l,col,type,upper,12,true);
-   post(-.55,.142,.74,0x394552,STEEL,.13);
-   post(.19,.096,tall-.47,0x4d5861,STEEL,.067);
-   post(tall-.321,.12,.068,0x434f58);
-   post(tall-.253,.108,.506,0xffe3b0,LAMP,.114);
-   post(tall+.253,.154,.096,0x465460,STEEL,.128);
+   const g=cells.at(n,e),fit=place(g,n,y,e);
+   fit('lampFoot',0x394552,STEEL);
+   g.post(n,y+.201,e,.096,tall-.44,0x4d5861,STEEL,.067,9);
+   fit('lantern',0x445361,STEEL,0,tall);
+   fit('opal',0xffefcd,LAMP,0,tall);
+   if(!compact)fit('cage',0x48525b,STEEL,0,tall);
    glow(p,2.53,colour,1.26);pool(p,11.32,.99,colour);
  }
  // On the path side of the tree row so foliage does not hide the lamps.
@@ -49,9 +50,10 @@ export function promenadeLights(scene,material,uniforms){
  for(let e=1256;e<1620;e+=18){
    const n=(e===1256?429.4:e===1274?451.6:.894*(e-1290)+470.3)+1.62;
    const y=2.61+Math.max(0,1290-e)*.005;
+   const g=cells.at(n,e);
    g.post(n,y-.16,e,.079,1.07,0x435058,STEEL,.074,9,true);
    g.post(n,y+.91,e,.077,.18,0xffe6b9,LAMP,.077,10,true);
-   g.post(n,y+1.09,e,.09,.056,0x566068,STEEL,.079,10,true);
+   place(g,n,y+1,e)('lowCap',0x53606a,STEEL);
    const p=V(n,y+1,e);glow(p,1.25,0xffce86,1.03);pool(p,6.4,.615,0xffb466);
  }
  // Road lighting and its offset arms over Salisbury Road.
@@ -60,6 +62,7 @@ export function promenadeLights(scene,material,uniforms){
    if(e>1510)n-=1.7;
    const y=e<1510?2.6:3.1;
    const a=V(n,y+8.66,e),b=V(n+1.74,y+9.22,e-1.53);
+   const g=cells.at(n,e);
    g.post(n,y-1.3,e,.161,10.05,0x778088,STEEL,.064,9,true);
    g.post(n,y-.52,e,.226,.825,0x46494b,STEEL,.189,10,true);
    g.pole(a,b,.077,0xabb0aa,STEEL,.061,8);
@@ -84,7 +87,7 @@ export function promenadeLights(scene,material,uniforms){
  // Art museum, Space Museum, Cultural Centre and clock tower plaza.
  for(const [e,n,y=2.66] of [[894,119,3.39],[878,134,3.1],[865,149,2.93],[845,156.5],[831,156],[811,154],[791,152],[770,150],[748,149],[726,147],[705,146],[681,143],[661,139],
    [695,161],[679,181],[703,202],[719,215],[734,223],[753,217],[712,197],[667,191],[652,169],
-   [514,162],[528,156],[545,151],[559,147],[576,142],[591,136],[599,158],[557,186],[534,202],[505,193,2.59],[487,185,2.42],[472,188,2.33],[459,189,2.27]]){
+   [514,162],[528,156],[545,151],[559,138.9,2.74],[576,142],[591,136],[599,158],[557,186],[534,202],[505,193,2.59],[487,185,2.42],[472,188,2.33],[459,189,2.27]]){
    lantern(e,n,y,4.56);
  }
  // Raised observation deck and the return toward the pier entrance.
@@ -97,7 +100,9 @@ export function promenadeLights(scene,material,uniforms){
  // Under the pier canopy.
  for(const [e,n] of [[447,192],[446,197],[451,205],[442,190],[440,195],[444,202]]){
    const p=V(n,5.035,e);
-   g.post(n,p.y,e,.192,.061,0xffefcf,LAMP,.175,10,true);
+   const fit=place(cells.at(n,e),n,p.y+.059,e);
+   fit('soffit',0x85857f,STEEL);
+   fit('downlight',0xffefcf,LAMP);
    glow(p,.84,0xffdaa6,.8);pool(p,5.2,.68,0xffd597);
  }
  // Palm uplighters, spaced at the foot of the trees.
@@ -108,6 +113,6 @@ export function promenadeLights(scene,material,uniforms){
  const tex=new T.DataTexture(buffer,w,h,T.RGBAFormat);
  tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
  uniforms.streetMap={value:tex};
- g.mesh(material,scene,'Promenade lights');
  lamps.mesh(uniforms,scene);
+ return cells.finish(scene,material,'Promenade lights',compact?131:206);
 }

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {place} from './bob.js';
 import {doubleDecker} from './quayside.js';
 import {Batch,Lights,V,rng,LAMP,STEEL,PAINT,compact} from './kit.js';
 
@@ -20,29 +21,28 @@ function vehicle(i,mat,uniforms){
      const t=.104;
      return [V(-W+t,y,B),V(W-t,y,B),V(W,y,B-t),V(W,y,A+t),V(W-t,y,A),V(-W+t,y,A),V(-W,y,A+t),V(-W,y,B-t)];
    };
-   const L=line(.216,.82,-2.16,2.115),M=line(.59,.901,-2.26,2.23),H=line(.894,.864,-2.176,2.121);
-   const bottom=line(.942,.829,-1.341,1.791),top=line(1.453,.699,-.674,1.047);
-   car.loft(L,M,body,PAINT);car.loft(M,H,body,PAINT);car.loft(H,bottom,body,PAINT);
-   car.loft(bottom,top,0x15202b,STEEL);car.loft(top,line(1.527,.65,-.62,1.014),red?0xd9dee2:body,PAINT,true);
+   const fit=place(car,0,0,0);
+   fit('saloon',body,PAINT);fit('roof',red?0xd9dee2:body,PAINT);
+   const bottom=line(.895,.821,-1.341,1.791),top=line(1.447,.663,-.663,1.022);
+   car.loft(bottom,top,0x15202b,19);
    for(let k of [2,3,6,7])car.pole(bottom[k],top[k],.043,body,PAINT,.042,5);
    for(let side of [-1,1]){
      car.pole(V(side*.83,.919,.268),V(side*.695,1.453,.267),.038,0x333135,STEEL,.038,5);
-     car.box(side*.931,.973,-.89,.187,.123,.171,body,PAINT);
+     fit('mirrorPod',body,PAINT,side*.91,.972,-.89);
      for(let z of [-.032,1.134])car.box(side*.876,.803,z,.028,.042,.19,0xd3cecb,STEEL);
    }
    car.box(0,.542,-2.261,.926,.257,.042,0x202125,0);
    car.box(0,.368,-2.236,.514,.12,.027,0xddd9d4,PAINT);
    car.box(0,.438,2.21,.514,.12,.027,0xe5b747,PAINT);
    if(red){
-     car.box(0,1.582,.15,.62,.147,.282,0xffefd4,LAMP);
-     for(let j=0;j<4;j++)car.box((j-1.5)*.094,1.59,.003,.049,.074,.013,0xa91e19,PAINT);
+     fit('taxiSign',0xffefd4,LAMP,0,1.508,.15);
+     for(let j=0;j<4;j++)car.box((j-1.5)*.094,1.59,.023,.049,.074,.013,0xa91e19,PAINT);
    }
    for(let side of [-1,1]){
     for(let j of [-1,1]){
       let x=w*.46*side,z=d*.33*j;
-      car.pole(V(x-.114,.334,z),V(x+.114,.334,z),.334,0x14141a,0,.334,12,true);
-      car.pole(V(x-.133,.334,z),V(x+.133,.334,z),.187,0x686967,STEEL,.187,9,true);
-      car.box(w*.35*side,.71,d*.502*j,.35,.153,.088,j<0?0xffefd3:0xed3016,LAMP);
+      fit('tyre',0x14141a,0,x,.336,z);fit('rim',0x686967,STEEL,x,.336,z);
+      car.box(w*.35*side,.71,d*.501*j,.35,.153,.111,j<0?0xffefd3:0xed3016,LAMP);
       glows.add(V(w*.35*side,.71,d*.521*j),j<0?1.96:1.16,j<0?0xffe4c1:0xff3015,j<0?1.43:1.095);
     }
    }
@@ -52,7 +52,7 @@ function vehicle(i,mat,uniforms){
      car.box(k*.895,.768,.133,.035,.015,2.42,0x8b8b90,STEEL);
      for(const z of [-1.47,1.47]){
        car.pole(V(.956*k,.34,z),V(.969*k,.34,z),.095,0xa3a6ab,STEEL,.075,11,true);
-       for(let j=0;j<6;j++){
+       if(!compact)for(let j=0;j<6;j++){
          const t=j*Math.PI/3;
          car.pole(V(.96*k,.34,z),V(.962*k,.34+.175*Math.sin(t),z+.175*Math.cos(t)),.016,0x9c9da3,STEEL,.023,4);
        }

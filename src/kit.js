@@ -58,17 +58,28 @@ export class Batch {
     if(len<.00001)return;
     dir.normalize();
     const A=base.crossVectors(dir,abs(dir.y)<.95?up:right).normalize().clone(),B=dir.clone().cross(A);
-    let n=A,t=a.clone().addScaledVector(A,r),s=b.clone().addScaledVector(A,r2);
-    const start=t;
-    for(let i=1;i<=sides;i++){
-      const k=i*TAU/sides,m=A.clone().multiplyScalar(cos(k)).addScaledVector(B,sin(k));
-      const p=a.clone().addScaledVector(m,r),q=b.clone().addScaledVector(m,r2);
-      this.face([t,p,q,s],col,kind,TAU*r/sides,len,0,[n,m,m,n]);
-      if(cap&&i>1&&i<sides){
-        this.face([start,p,t],col,kind);
-        this.face([b.clone().addScaledVector(A,r2),s,q],col,kind);
+    // Share vertices along the cylinder. The caps need their own flat
+    // normals but can share all the vertices of each end ring.
+    const p=this.data,first=p.length/13,[red,green,blue]=rgb(col);
+    const slope=(r-r2)/len,inv=1/Math.sqrt(1+slope*slope);
+    for(let i=0;i<=sides;i++){
+      const t=i*TAU/sides,C=cos(t),S=sin(t),u=r*t;
+      const x=A.x*C+B.x*S,y=A.y*C+B.y*S,z=A.z*C+B.z*S;
+      const nx=(x+slope*dir.x)*inv,ny=(y+slope*dir.y)*inv,nz=(z+slope*dir.z)*inv;
+      p.push(a.x+x*r,a.y+y*r,a.z+z*r,nx,ny,nz,red,green,blue,u,0,kind,0,
+             b.x+x*r2,b.y+y*r2,b.z+z*r2,nx,ny,nz,red,green,blue,u,len,kind,0);
+      if(i){
+        const k=first+2*i;
+        this.indices.push(k-2,k,k+1,k-2,k+1,k-1);
       }
-      t=p;s=q;n=m;
+    }
+    if(cap)for(let end=0;end<2;end++){
+      const start=p.length/13,sign=end?1:-1;
+      for(let i=0;i<sides;i++){
+        const k=(first+2*i+end)*13;
+        p.push(p[k],p[k+1],p[k+2],dir.x*sign,dir.y*sign,dir.z*sign,red,green,blue,0,0,kind,0);
+        if(i>1)this.indices.push(start,start+i-end,start+i-1+end);
+      }
     }
   }
   post(x,y,z,r,h,col,k=0,r2=r,n=10,c=false){
@@ -87,6 +98,25 @@ export class Batch {
     const m=new T.Mesh(geo,material);m.name=name;parent.add(m);
     this.data=this.indices=null;
     return m;
+  }
+}
+// Avoid drawing a kilometre of fixtures whenever one end enters the frustum.
+export class Sectors {
+  constructor(size=86){this.size=size;this.cells=new Map()}
+  at(x,z){
+    const key=Math.floor(x/this.size)*1000+Math.floor(z/this.size);
+    if(!this.cells.has(key))this.cells.set(key,new Batch());
+    return this.cells.get(key);
+  }
+  finish(scene,mat,name,distance){
+    const meshes=Array.from(this.cells.values(),(g,i)=>g.mesh(mat,scene,name+' '+i));
+    this.cells.clear();
+    return eye=>{
+      for(const m of meshes){
+        const s=m.geometry.boundingSphere;
+        m.visible=eye.distanceToSquared(s.center)<(distance+s.radius)**2;
+      }
+    };
   }
 }
 // A single data texture supplies filtered wave noise, flecks and window masks.
@@ -135,4 +165,3 @@ export class Lights {
     m.name='Halos';m.renderOrder=4;parent.add(m);return m;
   }
 }
-

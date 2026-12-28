@@ -1,14 +1,22 @@
-# 維港漫步 · 尖東海旁與天星碼頭 V3.9
+# 維港漫步 · 尖東海旁與天星碼頭 V4.0
 
 **手機開啟**　[一般模式](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=14&time=dusk)　·　[省記憶體模式](https://sion-rgb.github.io/victoria-harbour-walk/?lite=1&view=front&stop=14&time=dusk)
 
 網上版會按裝置分批載入模型，開始播放時才下載所選配樂。手機採用較小的貼圖和繪圖緩衝區。若頁面曾經意外關閉，可在網址加上 `lite=1`，以較低解像度顯示並停用近距離貼圖升級。開啟期間只在目前分頁暫存載入時間，若上次啟動被中斷，短時間內再次載入會嘗試使用省記憶體模式。
 
-**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V3.9.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
+**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V4.0.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
 
 [天星碼頭雙人同行](https://sion-rgb.github.io/victoria-harbour-walk/?view=pair&stop=14)　·　[正面看兩人漫步星光大道](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=9&time=dusk)　·　[由尖東開始夜遊](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=1)　·　[在九龍香格里拉看車流](https://sion-rgb.github.io/victoria-harbour-walk/?view=first&time=night&stop=4)　·　[星光大道夜景](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=9)
 
 網址可用 `stop=1` 至 `stop=15` 選擇起點，用 `time=day`、`time=dusk` 或 `time=night` 選擇時段。開啟後仍可隨時換站和切換光線。
+
+## 海旁細節與水池
+
+[太空館圓頂與水池](https://sion-rgb.github.io/victoria-harbour-walk/?view=first&stop=11&time=day)　·　[文化中心與鐘樓噴泉](https://sion-rgb.github.io/victoria-harbour-walk/?view=first&stop=12&time=night)
+
+第 11 站的水面沿太空館圓頂延伸。第 12 站的兩個長池分列在行人通道兩旁。近看可見棕櫚、圓頂和燈光的倒影，轉換時段亦會改變水色。水位、噴泉形態和燈光是場景模擬。
+
+V4.0 沿用地政總署的三維建築和外牆影像，按模型截面加上簷口、窗框、金屬格柵和鐘面外框。海旁的欄杆、街燈、座椅、遮蔭棚、船車和行人配件改用立體組件。地標細節和設施按可見範圍載入畫面，小輪和帆船按觀看距離切換精細度。
 
 ## 雙人同行
 
@@ -60,6 +68,10 @@ npm.cmd run build
 ```
 
 離線版輸出為 `dist/Victoria-Harbour.html`。這個檔案可單獨複製及改名。已安裝 Chrome 時可執行 `npm.cmd test`，以 Playwright 檢查離線啟動、步行、15 個地點、光線及模擬觸控。`node tools/check-pair.mjs` 檢查雙人步行、視角切換、各站落腳位置和手機操作。`node tools/check-audio.mjs` 會核對三首配樂的檔案雜湊、循環長度、切換與靜音，以及音樂和海浪聲的實際輸出。`node tools/check-horizon.mjs` 會檢查尖東日景、黃昏及星光大道夜景有否出現大片空白或水平拉線。`node tools/check-night.mjs` 以固定鏡頭檢查夜景連結、陸上車流和行人有否移動。另可用 `node check-route.mjs` 檢查手工補建的欄杆等物件有否與步線相交。
+
+### 海旁模型
+
+`tools/bob/` 內六個 Bob 1.3.3 檔案定義 83 件可重用組件。`tools/bob-frontages.mjs` 從 12 組建築資料取出不同樓層的臨海輪廓。修改後執行 `node tools/pack-harbour.mjs` 檢查各組件的密合度並重建 `src/harbour.bin`，再建置網頁。已編譯的模型隨專案附上，瀏覽器毋須安裝 Bob。池邊位置在 `src/basins.js`，`node check-route.mjs` 亦會核對兩條步線和水池中間的通道。
 
 ### 男角頭模
 

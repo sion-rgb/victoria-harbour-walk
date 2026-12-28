@@ -1,3 +1,4 @@
+import {place} from './bob.js';
 import * as T from 'three';
 import {Sculpt,sin,cos,tau,abs,pow,tint,SKIN,METAL,PLAID,KNIT,NYLON,CLOTH} from './sculpt.js';
 
@@ -24,10 +25,8 @@ function tailor(m,tile,rings,c,n,shape,open=0,from=0,to=1,facing=1){
  }
 }
 function buckle(m,x,y,z,w,h,c){
- for(let d of sides){
-  m.line([[x+d*w,y-h,z],[x+d*w,y+h,z]],.0027,c,METAL,1);
-  m.line([[x-w,y+h*d,z],[x+w,y+h*d,z]],.0027,c,METAL,1);
- }
+ const fit=place(m,x,y,z,0,w/.02,h/.017,1);
+ fit('keeper',c,METAL);fit('tongue',c,METAL);
 }
 function backpack(m){
  const x=0;
@@ -93,10 +92,7 @@ function handbag(m){
  }
  m.oval(X,Y-.004,Z+.023,.004,.003,.002,0x764e46,0,0,9);
  for(const d of sides)m.oval(X+d*.019,Y-.006,Z+.017,.005,.003,.0025,0xf0a795,0,0,9);
- for(let i=0;i<5;i++){
-  const a=i*tau/5;
-  m.line([[X+.043,Y-.035,Z],[X+.043+.018*sin(a),Y-.035+.018*cos(a),Z]],[.009,.001],honey,METAL,2);
- }
+ place(m,X+.043,Y-.035,Z)('starCharm',honey,METAL);
 }
 function clothes(m,girl){
  const outer=girl?cream:coat,edge=girl?rib:hem;

@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { Batch,rng,V,compact,TAU,sin,cos } from './kit.js';
+import {place} from './bob.js';
+import {clearAvenue} from './avenue.js';
 import {point} from './route.js';
 // Human scale at the rail, entrance, and public steps. Each figure uses the same local skeleton.
 const r=rng(7814),one=set=>set[Math.floor(r(0,set.length))];
@@ -15,6 +17,12 @@ function figure(g,x,y,z,rotation,photo,walker=false){
  // Elliptic sections follow the silhouette of each piece of clothing.
  let part=0;
  const phase=r(0,TAU);
+ const fit=place(g,x,y,z,rotation,wide*scale,scale,scale);
+ function wear(name,tone,dx=0,dy=0,dz=0){
+   const at=g.data.length;
+   fit(name,tone,0,dx,dy,dz);
+   if(walker)mark(at);
+ }
  const piece=(a,c,rings,color)=>{
    const n=compact?7:10;
    const emit=(row,i)=>pt(a+row[1]*cos(TAU*i/n),row[0],c+(row[3]||0)-row[2]*sin(TAU*i/n));
@@ -41,27 +49,25 @@ function figure(g,x,y,z,rotation,photo,walker=false){
    if(walker)mark(at);
  };
  piece(0,0,[[.774,.139,.105],[.827,.178,.134],[.98,.157,.118]],trouser);
- piece(0,0,[[.852,.18,.14],[.888,.189,.155],[1.02,.159,.122],[1.243,.18,.134,-.015],[1.382,.202,.104,-.011],[1.442,.094,.07,-.019],[1.4421,.004,.005]],shirt);
+ wear('jumper',shirt);wear('collar',shirt);
  stick([0,1.385,-.027],[0,1.544,-.04],.078,.061,skin);
- piece(0,-.048,[[1.46,.032,.052,-.047],[1.496,.076,.084,-.02],[1.58,.096,.108],[1.661,.092,.096],[1.717,.008,.018]],skin);
- piece(0,-.028,[[1.542,.078,.051,.043],[1.601,.102,.103],[1.671,.099,.114],[1.713,.07,.083],[1.731,.006,.02]],hair);
+ wear('visitorHead',skin);wear('haircut',hair);
  stick([0,1.572,-.145],[0,1.538,-.166],.012,.014,skin);
  for(let d of [-1,1]){
    stick([.095*d,1.575,-.031],[.096*d,1.53,-.02],.014,.012,skin);
-   stick([.023*d,1.568,-.151],[.061*d,1.568,-.131],.006,.004,hair);
-   stick([.014*d,1.588,-.157],[.067*d,1.59,-.13],.006,.005,hair);
+   stick([.018*d,1.565,-.142],[.05*d,1.565,-.12],.004,.003,hair);
+   stick([.019*d,1.584,-.142],[.055*d,1.586,-.119],.004,.003,hair);
    stick([.088*d,1.621,-.061],[.093*d,1.54,-.047],.025,.009,hair);
  }
- stick([-.022,1.511,-.153],[.022,1.51,-.152],.006,.005,0x744a40);
- if(long)piece(0,.052,[[1.329,.067,.055,.064],[1.38,.107,.063,.055],[1.558,.111,.081],[1.662,.085,.086,-.027]],hair);
+ stick([-.02,1.511,-.142],[.02,1.51,-.142],.003,.003,0x78483f);
+ if(long)wear('waves',hair);
  if(cap){
    const hat=one([0x363436,0xae987e,0xf6ebda,0x293440]);
    piece(0,-.044,[[1.613,.107,.123],[1.694,.113,.12],[1.749,.045,.066],[1.752,.005,.008]],hat);
-   piece(0,-.168,[[1.622,.108,.083],[1.63,.106,.081],[1.636,.001,.001]],hat);
+   wear('brim',hat);
  }
  if(pack){
-   piece(0,.153,[[.907,.041,.029],[.93,.132,.079],[1.13,.139,.091],[1.296,.116,.071],[1.329,.041,.019]],bag);
-   piece(0,.22,[[.96,.094,.04],[1.071,.108,.051],[1.102,.085,.023]],bag);
+   wear('bag',bag);wear('pocket',bag);
    for(let d of [-1,1]){
      stick([d*.096,1.277,.164],[d*.128,1.419,-.015],.023,.021,bag);
      stick([d*.128,1.419,-.015],[d*.117,1.22,-.13],.022,.019,bag);
@@ -72,11 +78,10 @@ function figure(g,x,y,z,rotation,photo,walker=false){
    part=d;
    const a=d*.097,C=walker?0:d*.077;
    piece(a,0,[[.084,.059,.065,C],[.13,.067,.071,C],[.328,.067,.078,C*.72],[.484,.071,.081,C*.36-.036],[.646,.081,.091,C*.27],[.836,.091,.119],[.913,.076,.096]],trouser);
-   piece(a,C,[[.009,.054,.128,-.052],[.036,.062,.133,-.052],[.073,.06,.121,-.05],[.116,.052,.059],[.131,.034,.05]],boot);
-   piece(a,C,[[.003,.059,.13,-.054],[.023,.061,.134,-.054]],0xe2ded6);
+   wear('shoeUpper',boot,a,0,C);wear('shoeSole',0xe2ded6,a,0,C);
    part=2*d;
    const A=[d*.18,1.347,-.008],B=[d*.225,photo?1.206:1.083,photo?-.201:.015],C1=[d*(photo?.063:.229),photo?1.415:.854,photo?-.386:-.071];
-   stick(A,B,.071,.05,shirt);
+   stick(A,B,.069,.05,shirt);
    stick(B,C1,.048,.031,long?shirt:skin);
    stick(C1,[C1[0],C1[1]-.071,C1[2]-.026],.039,.031,skin);
  }
@@ -91,6 +96,7 @@ function side(s,offset){
  const p=point(s),d=point(s+.32).sub(point(s-.32));
  const len=Math.hypot(d.x,d.z)||1;
  p.x-=offset*d.z/len;p.z+=offset*d.x/len;
+ clearAvenue(p);
  return p;
 }
 function walkLoop(start,end,d1,d2,height){
@@ -161,7 +167,7 @@ export function visitors(scene,material,height){
  }
  // Groups on the piazza, on the quay below the clock, and inside the pier.
  for(const [s,e,n,y,a] of [
-   [1220,750,224,2.92,-2.5],[1220,749.3,224.4,2.92,-1.5],[1220,749.9,225.2,2.92,1.3],
+   [1220,750,223.2,2.92,-2.5],[1220,749.3,223.6,2.92,-1.5],[1220,749.9,224.4,2.92,1.3],
    [1220,742,218.7,2.98,-1.4],[1220,743.2,218.6,2.98,-1.1],
    [1448,528,183,2.74,1.63],[1448,529,183.1,2.74,1.2],[1448,530,182,2.74,.9],
    [1448,539,172,2.74,1.9],[1448,539,173.5,2.74,2.13],[1448,546,167,2.74,1.5],
@@ -217,6 +223,7 @@ export function visitors(scene,material,height){
        const k=(.94-gap)/gap;
        m.position.x+=dx*k;m.position.z+=dz*k;
      }
+     clearAvenue(m.position);
      const d=m.position.distanceToSquared(eye);
      m.visible=d<range*range;
      if(!m.visible)continue;
