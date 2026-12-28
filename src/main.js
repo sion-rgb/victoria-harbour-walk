@@ -25,7 +25,7 @@ const metres=p=>p;
 const angles=[...document.querySelectorAll('[data-view]')];
 function framing(){
  if(view==='first')return framingAt(s,camera.aspect);
- if(view==='front')return [Math.PI+.04,0];
+ if(view==='front')return [Math.PI,0];
  const pier=1-T.MathUtils.smoothstep(Math.abs(s-trip[13][2]),2,17);
  const entrance=T.MathUtils.smoothstep(s,length-11,length-2);
  return [.26+.36*pier+.67*entrance,0];

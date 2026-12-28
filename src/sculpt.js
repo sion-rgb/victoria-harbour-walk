@@ -122,12 +122,27 @@ export function wardrobe(uniforms){
     sampleAt.y+=boy*(.63-.062*p.y)*(1.-smoothstep(5.,11.,abs(p.y)));
     sampleAt.y-=boy*.105*(abs(p.x)-23.)*spot(vec2(abs(p.x)-25.,p.y+16.),vec2(21.,7.));
     sampleAt.y-=(1.-boy)*.91*spot(p-vec2(0.,48.),vec2(28.,17.));
+    // The source portrait was turned: re-centre each iris within its own
+    // socket, leaving the eyebrows, hairline and closed lids in place.
+    vec2 eye=p-vec2(sign(p.x)*mix(34.,25.,boy),0.);
+    float irisShift=mix(.59,1.84,step(0.,p.x));
+    sampleAt.x-=boy*irisShift*spot(eye,vec2(14.,9.));
     vec2 uv=(vec2(96.+192.*boy,320.)+1.36*sampleAt)/vec2(768.,640.);
     float phase=mod(clock+.94*boy,3.89+.83*boy);
     float blink=1.-smoothstep(.027,.112,abs(phase-2.47));
     float scale=clamp(fwidth(p.y),.6,4.3);
     vec3 c=texture2D(portraits,uv,-.56).rgb;
-    vec2 eye=p-vec2(sign(p.x)*mix(34.,25.,boy),0.);
+    if(boy>.5 && p.x>0. && p.y<41.){
+     // Correct the foreshortened inner corner and the painted shadow on
+     // the far nostril. Keep the original catchlights and skin variation.
+     float corner=spot(p-vec2(13.,1.),vec2(8.5,9.));
+     float nose=spot(p-vec2(6.,29.),vec2(14.,13.))*smoothstep(0.,5.,p.x);
+     vec2 opposite=vec2((288.-1.36*p.x)/768.,uv.y);
+     c=mix(c,texture2D(portraits,opposite,-.56).rgb,max(corner,.78*nose));
+    }
+    float noseTip=boy*spot(p-vec2(0.,32.),vec2(11.,5.));
+    c=mix(c,vec3(.984,.826,.735),.17*noseTip);
+    c+=vec3(.055,.043,.038)*boy*spot(p-vec2(0.,26.),vec2(2.3,2.));
     float orbit=spot(eye,vec2(25.-5.*boy,17.-6.*boy));
     if(abs(p.y)<20.){
      // Closed lids are two columns to the right on the same row.
@@ -147,7 +162,7 @@ export function wardrobe(uniforms){
      float size=1.68-.61*boy;
      float glint=spot(eye+vec2(.27,.24)*r,vec2(size+.22*scale));
      float spark=spot(eye-vec2(.38,.25)*r,vec2(.61*size+.12*scale));
-     c=mix(c,vec3(1.,.986,.905),(.88-.33*boy)*min(1.,glint+.58*spark));
+     c=mix(c,vec3(1.,.986,.905),(.88-.19*boy)*min(1.,glint+.58*spark));
      c=mix(c,closed,lid);
     }
     vec2 cheek=vec2(abs(p.x)-mix(41.,37.,boy),p.y-17.);

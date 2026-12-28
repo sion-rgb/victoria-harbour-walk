@@ -1,6 +1,7 @@
 import {CatmullRomCurve3} from 'three';
 import {Sculpt,v,tint,sin,cos,abs,PI,tau,pow,SKIN,HAIR,METAL,FACE,FRINGE} from './sculpt.js';
 import {rng} from './kit.js';
+import bobPortrait from './portrait.bin';
 
 const skin=0xffd8c1,ear=0xeaa18b,gold=0xd79756;
 const cocoa=0x55372f,ink=0x241f27,petal=0xffeee3;
@@ -21,13 +22,6 @@ const softJaw=[
  [72,27.5,36,74.4],[78,17.38,42,72.1],[82,10.1,48,70.2],
  [84.4,4.9,54,67.2],[85.6,.01,60,60]
 ];
-const angularJaw=[
- [0,53.3,0,74],[14,52.6,0,74],[28,51.2,3,74],[42,48.1,9,73],
- [52,45.4,15,72.5],[57,43.3,19,71.4],[61,40.25,23,70],
- [66,35.7,28,68.7],[72,29.4,34,68],[78,22.1,40,67.2],
- [82,16.9,45,66.1],[84,14.1,49,65.4],[85.4,10.1,52,64.2],
- [86.2,4.8,55,62.3],[86.6,.01,59,59]
-];
 function sectionAt(profile,y){
  let i=1;
  while(i<profile.length-1&&y>profile[i][0])i++;
@@ -35,10 +29,9 @@ function sectionAt(profile,y){
  return [1,2,3].map(k=>a[k]+(b[k]-a[k])*t);
 }
 
-function face(m,girl){
- const profile=girl?softJaw:angularJaw;
+function softFace(m){
+ const profile=softJaw;
  const height=profile[profile.length-1][0];
- const offset=m.uvs.length;
  let y,w,sideZ,frontZ;
  m.grid(80,66,true,(u,t,i)=>{
   if(!i){
@@ -54,14 +47,42 @@ function face(m,girl){
   let z=sideZ+(frontZ-sideZ)*cos(a)+front*(1-front)*.295*(frontZ-sideZ);
   if(front>0){
    const peak=(cx,cy,dx,dy)=>Math.exp(-(((abs(x)-cx)/dx)**2+((y-cy)/dy)**2));
-   z+=2.35*peak(34,18,17,13)-1.98*peak(girl?34:25,0,14,9);
-   z+=(girl?7.4:10.6)*peak(0,girl?21:29,8,11)+4.2*peak(0,9,7,21);
+   z+=2.35*peak(34,18,17,13)-1.98*peak(34,0,14,9);
+   z+=7.4*peak(0,21,8,11)+4.2*peak(0,9,7,21);
    z+=1.95*peak(0,49,17,9)+1.25*peak(0,73,12,6);
   }
-  return vertex(girl,x,y,z);
- },(u,t)=>[1-.078*smooth((t-.55)*6)-.121*(1-smooth(t*5)),girl?0:1,
+  return vertex(true,x,y,z);
+ },(u,t)=>[1-.078*smooth((t-.55)*6)-.121*(1-smooth(t*5)),0,
    1-smooth((abs(u-.5)*tau-1.16)/.3)],FACE);
- for(let k=offset;k<m.uvs.length;k+=3){
+}
+
+// Bob's neutral head, acetate frame and hinge pins share the animated mesh.
+// Each part stores vertex and index counts, XYZ in 10 µm units, then indices.
+function fittedFace(m){
+ const data=new Int16Array(bobPortrait.buffer,bobPortrait.byteOffset,bobPortrait.byteLength/2);
+ let k=0;
+ for(const kind of [FACE,0,METAL]){
+  const start=m.p.length/3,count=data[k++],indices=data[k++];
+  for(let i=0;i<count;i++){
+   const x=data[k++]/1e5,y=data[k++]/1e5,z=data[k++]/1e5;
+   m.p.push(x,y,z);
+   m.uvs.push(0,0,kind);
+   if(kind===FACE){
+    const h=-y/.00151,depth=z/.00149;
+    // Fade the painted features before the temples wrap behind the ears.
+    const jaw=.75*Math.max(0,h-20);
+    const front=smooth(((depth-jaw)/(74-jaw)-.115)/.35);
+    m.colors.push(1-.088*smooth((-h-16)/48)-.118*smooth((h-63)/22),1,front);
+   }else m.colors.push(...tint(kind===METAL?0xb9b0a6:0x201b25,1));
+  }
+  for(let i=0;i<indices;i++)m.indices.push(start+data[k++]);
+ }
+}
+
+function face(m,girl){
+ const offset=m.uvs.length;
+ if(girl)softFace(m);else fittedFace(m);
+ for(let k=offset;k<m.uvs.length&&m.uvs[k+2]===FACE;k+=3){
   m.uvs[k]=m.p[k]/(girl?.00134:.00148);
   const x=m.uvs[k],y=-m.p[k+1]/(girl?.00138:.00151);
   m.uvs[k+1]=Math.min(85,Math.max(-50,y));
@@ -86,27 +107,8 @@ function face(m,girl){
    flower(m,d*.087,-.082,.066,.0126);
   }
  }
- if(!girl)spectacles(m);
 }
 
-function spectacles(m){
- // The bridge, lenses and arms follow the eye sockets independently of
- // the eye texture. Lower the lens centres a little below the pupils.
- const frame=0x1d1922;
- for(const d of [-1,1]){
-  const pts=[[5,-2.2,85],[10,-6,84.5],[25,-8,83.7],[39,-6,77],[45,-3,73],
-   [44,4.8,72],[41,15.1,72],[35,18,74],[23,18.9,80],[12,17,83],[8,14,84],[5,-2.2,85]];
-  m.line(pts.map(([x,y,z])=>vertex(false,d*x,y-.45,z).toArray()),
-    [.00214,.00232,.00219,.00176,.00122,.00106,.00131,.00219],frame,0,46,8);
-  m.line([[d*.066,.004,.109],[d*.077,.004,.086],[d*.088,.001,.031],
-   [d*.09,-.004,-.008],[d*.089,-.023,-.025]],[.0038,.0034,.0021,.0023],frame,0,14);
-  // Polished acetate rim and the hinge rivet catch the harbour lights.
-  m.line([[d*.014,.0098,.128],[d*.031,.0125,.127],[d*.049,.0121,.12],[d*.062,.0095,.113]],
-   [.0001,.00061,.00037,.0001],0x665967,METAL,14,5);
-  m.oval(.066*d,.004,.111,.0022,.00155,.0015,0xb1a89e,METAL,0,9);
- }
- m.line([[-.009,.002,.126],[0,.0045,.129],[.009,.002,.126]],.00271,frame,0,8);
-}
 function flower(m,x,y,z,size){
  for(let i=0;i<5;i++){
   const a=i*tau/5+.19;

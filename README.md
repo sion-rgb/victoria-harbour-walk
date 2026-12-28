@@ -1,10 +1,10 @@
-# 維港漫步 · 尖東海旁與天星碼頭 V3.8
+# 維港漫步 · 尖東海旁與天星碼頭 V3.9
 
 **手機開啟**　[一般模式](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=14&time=dusk)　·　[省記憶體模式](https://sion-rgb.github.io/victoria-harbour-walk/?lite=1&view=front&stop=14&time=dusk)
 
 網上版會按裝置分批載入模型，開始播放時才下載所選配樂。手機採用較小的貼圖和繪圖緩衝區。若頁面曾經意外關閉，可在網址加上 `lite=1`，以較低解像度顯示並停用近距離貼圖升級。開啟期間只在目前分頁暫存載入時間，若上次啟動被中斷，短時間內再次載入會嘗試使用省記憶體模式。
 
-**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V3.8.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
+**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V3.9.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
 
 [天星碼頭雙人同行](https://sion-rgb.github.io/victoria-harbour-walk/?view=pair&stop=14)　·　[正面看兩人漫步星光大道](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=9&time=dusk)　·　[由尖東開始夜遊](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=1)　·　[在九龍香格里拉看車流](https://sion-rgb.github.io/victoria-harbour-walk/?view=first&time=night&stop=4)　·　[星光大道夜景](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=9)
 
@@ -14,7 +14,7 @@
 
 預設「第三身」從後方跟隨兩位同行者。「正面」從前方拍攝，能看見兩人步行和互望。「第一身」沿用地標導覽鏡頭。按左上角按鈕或鍵盤 V 切換，路程、配樂和播放狀態會保留。網址也可指定 `view=pair`、`view=front` 或 `view=first`。
 
-兩位角色以 Three.js 建模。女角扶着肩袋，配有花飾、蝴蝶結和格紋裙。男角戴立體眼鏡，穿連帽外套，停下時會雙手插袋，起步時放開雙手擺臂。兩人有各自的眨眼和轉頭動作。女角的髮尾會隨步伐擺動，停下時兩人的重心和站姿亦會改變。五官、瀏海及部分衣料採用原畫局部製成的材質，側面、後腦及背面按畫風補建。步幅、踏地和衣物擺動為模擬。雙人步線在花槽、長櫈和樓梯附近略作偏移。自由旋轉時仍可能受欄杆、柱子或行人短暫遮擋，按指南針可回正。
+兩位角色以 Three.js 建模。女角扶着肩袋，配有花飾、蝴蝶結和格紋裙。男角戴眼鏡，穿連帽外套，停下時會雙手插袋，起步時放開雙手擺臂。兩人有各自的眨眼和轉頭動作。女角的髮尾會隨步伐擺動，停下時兩人的重心和站姿亦會改變。五官、瀏海及部分衣料採用原畫局部製成的材質，側面、後腦及背面按畫風補建。步幅、踏地和衣物擺動為模擬。雙人步線在花槽、長櫈和樓梯附近略作偏移。自由旋轉時仍可能受欄杆、柱子或行人短暫遮擋，按指南針可回正。
 
 ## 走到碼頭
 
@@ -60,6 +60,10 @@ npm.cmd run build
 ```
 
 離線版輸出為 `dist/Victoria-Harbour.html`。這個檔案可單獨複製及改名。已安裝 Chrome 時可執行 `npm.cmd test`，以 Playwright 檢查離線啟動、步行、15 個地點、光線及模擬觸控。`node tools/check-pair.mjs` 檢查雙人步行、視角切換、各站落腳位置和手機操作。`node tools/check-audio.mjs` 會核對三首配樂的檔案雜湊、循環長度、切換與靜音，以及音樂和海浪聲的實際輸出。`node tools/check-horizon.mjs` 會檢查尖東日景、黃昏及星光大道夜景有否出現大片空白或水平拉線。`node tools/check-night.mjs` 以固定鏡頭檢查夜景連結、陸上車流和行人有否移動。另可用 `node check-route.mjs` 檢查手工補建的欄杆等物件有否與步線相交。
+
+### 男角頭模
+
+男角的面部、鏡框和鉸位以 Bob 1.3.3 建模，模型原始檔為 `tools/portrait.pipe`。專案已包含 `src/portrait.bin`，一般建置只需 Node.js。修改頭模後，可在裝好 Bob 及以上依賴的環境執行 `node tools/pack-portrait.mjs`，檢查面部對稱及模型密合，再重新建置網頁。網頁將頂點和三角面直接合併到現有角色上，沿用五官材質及眨眼動畫。
 
 ### 建置網上版
 

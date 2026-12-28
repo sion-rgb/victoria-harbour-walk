@@ -1,0 +1,40 @@
+# Bob-Pipe 1.3.3. Neutral face and fitted acetate frame. Eye midpoint at the
+# origin, X along the pupils, Z up, facing -Y. Portrait units to metres.
+def p(x,h,d) = (x*0.00148, -d*0.00149, -h*0.00151)
+# Each section gives height below the eyes, half width, temple and front depth.
+sections = [
+ (86.1,5,55,62),(85.1,10.6,52,64),(83.4,14.6,50,65.2),
+ (81,18.2,48,66.2),(77,23,44,67.5),(72,29.1,40,68),
+ (67,34.8,36.5,68.4),(62,39.7,33,69.2),(58,42.6,29,70.4),
+ (54,44.3,26,71.3),(50,45.7,22,71.9),(46,46.8,18,72.2),
+ (42,47.8,15,72.5),(38,48.7,11,72.9),(35,49.5,9,73.2),
+ (32,50.1,6,73.6),(30,50.5,5,73.8),(28,50.9,4,74),
+ (26,51.2,3,74),(23,51.6,2,74),(20,52,1,74),
+ (16,52.5,0,74),(12,52.8,0,74),(8,53.1,0,74),
+ (4,53.3,0,74),(0,53.4,0,74),(-4,53.5,0,74),
+ (-8,53.5,0,74),(-13,53.6,0,74),(-18,53.6,0,74),
+ (-26,53.3,0,73.6),(-36,52.1,0,72),(-46,50,0,69),
+ (-56,47,0,65),(-66,43,0,58),(-76,37,0,50),
+ (-84,30,0,41),(-91,22,0,30),(-96,12,0,16)]
+# A centred bridge and tip, paired nostrils, eye sockets, cheeks and lips.
+def bump(x,h,w,r) = exp(-((x/w)**2+(h/r)**2))
+def nose(x,h) = 4.8*bump(x,h-10,6.5,20)+9.6*bump(x,h-28,6.6,8)+2.1*bump(x-6,h-31,4,4)-0.9*bump(x-5,h-34,2.7,2)
+def cheek(x,h) = 2.5*bump(x-33,h-18,16,15)-2.2*bump(x-25,h,14,9)+0.95*bump(x-23,h+14,19,6)
+def lips(x,h) = 2*bump(x,h-48,17,7)+1.3*bump(x,h-54,11,4)+1.5*bump(x,h-74,11,7)
+def depth(x,h,c) = nose(x,h)+cheek(x,h)+lips(x,h) if c>0 else 0
+def surface(h,w,d,f,a,c=cos(a),x=w*sin(a)) = p(x,h,d+(f-d)*(c+0.295*max(0,c)*(1-c))+depth(abs(x),h,c))
+# Denser rings at the nose and near the chin, coarser around the cranium.
+def ring(q) = [surface(q[0],q[1],q[2],q[3],a-0.46*sin(a)) for a in [2*pi*i/64 for i in range(64)]]
+face = loft([[p(0,86.55,59)]]+[ring(q) for q in sections]+[[p(0,-98,0)]]) | smooth() | mat(color="#ffdabf")
+
+# Taper each lower rim, wrap the hinge towards the ears and use one curved bridge.
+rim = [(5.1,-2.5,85),(10,-6.7,84.5),(24,-8.2,83.4),(38,-7,78),(45,-4.2,73),
+ (45.1,2.8,72),(41.4,14.7,72),(36.7,17.8,74),(24,18.7,80),(12.4,17,83.7),(8.4,14,84)]
+def lens(d) = spline([p(d*r[0],r[1],r[2]) for r in rim],4,closed=true)
+def section(r) = [(r*cos(i*pi/4),r*sin(i*pi/4)) for i in range(8)]
+def border(path) = sweep(section(0.0011),path,closed=true,scale=[1+0.97*clamp((q[2]+0.012)/0.023,0,1) for q in path])
+def temple(d) = tube(spline([p(d*44,-2.9,73),p(d*50,-2.6,65),p(d*58,-1.7,27),p(d*60,0,3),p(d*60,7,-9),p(d*59,15,-16)],3),[0.0032,0.003,0.0021,0.002],segs=8)
+_bridge = tube(bezier([p(-6,-2,85),p(-4,-3.8,87),p(4,-3.8,87),p(6,-2,85)],10),0.00235,segs=8)
+frame = join([border(lens(d)) for d in [-1,1]],[temple(d) for d in [-1,1]],_bridge) | smooth() | mat(color="#211c26",roughness=0.24)
+pins = join([sphere(0.0017,segs=10,rings=6) | scale(1.26,0.81,0.76) | move(p(d*44.6,-3.5,74.6)) for d in [-1,1]]) | mat("brushed_steel")
+camera((0.07,-0.68,0.04),(0,0,0),fov=29)

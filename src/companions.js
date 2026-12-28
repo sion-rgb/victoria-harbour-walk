@@ -75,7 +75,7 @@ export function companions(scene,models,uniforms){
  const world=walkSurface(scene,models),mat=wardrobe(uniforms);
  const rig=new T.Group();scene.add(rig);
  const cast=[makeWalker(rig,mat,false),makeWalker(rig,mat,true)];
- const shadows=shadowPool(scene),inverseTorso=new T.Quaternion();
+ const shadows=shadowPool(scene),inverseTorso=new T.Quaternion(),eyeOrigin=v();
  let prev=-100,theta=0,follow=0,activity=0,focusY=0,zoom=0,clearance=10,phase=0;
  function hide(){
   rig.visible=shadows.mesh.visible=false;prev=-100;activity=0;
@@ -99,7 +99,7 @@ export function companions(scene,models,uniforms){
   world.prepare(p);
   let floor=0;
   for(const actor of cast){
-   const {girl,root,body,arms,legs,head,curls,pleats,size}=actor,side=girl?-1:1;
+   const {girl,root,body,arms,legs,pleats,size}=actor,side=girl?-1:1;
    const stride=lerp(1.33,.81,stair)*(girl?.974:1.025);
    const gait=phase/(girl?.974:1.025)+(girl?.315:0),cycle=gait*tau;
    const sway=.016*activity*sin(cycle);
@@ -138,23 +138,12 @@ export function companions(scene,models,uniforms){
     legs[i].foot.rotation.y=(i?1:-1)*(.055+(girl?(i?.063:.143):(i?.322:.10))*(1-activity));
     poseArm(arms[i],girl,i,cycle,activity,breath);
    }
-   body.rotation.set(.01+.045*activity+.052*stair,.077*cos(cycle)*activity-side*.091*(1-activity),
-    -.017*sin(cycle)*activity+.006*breath+side*.036*(1-activity));
+   body.rotation.set(.01+.045*activity+.052*stair,.077*cos(cycle)*activity,
+    (-.017*sin(cycle)+.006*breath)*activity);
    body.position.y=.0035*breath;
-   // Staggered glances and a small lag in the longer locks keep the pair independent.
-   const glance=smoothstep(sin(time*.73+side*.44),.63,.98);
-   const rest=1-activity;
-   // Keep the eye line level independently of the shoulder sway. A glance
-   // turns the head about the vertical axis, never into a mirrored pose.
-   const glanceYaw=-side*(.065+.285*glance);
-   const gaze=lerp(glanceYaw,girl?.038:.194,rest*(1-glance))+.022*sin(time*.63+side);
-   head.rotation.set(.013*breath-.022*activity+.088*stair,gaze,0,'YXZ');
-   inverseTorso.copy(body.quaternion).invert();
-   head.quaternion.premultiply(inverseTorso);
-   if(curls){
-    // Keep the longer strands hanging toward the shoulders as she tilts her head.
-    curls.rotation.set(.065+.04*cos(cycle*2-.9)*activity,-head.rotation.y*.76,
-      -.52*head.rotation.z+.054*sin(cycle-.5)*activity+.012*breath);
+   actor.breath=breath;
+   actor.cycle=cycle;
+   if(pleats){
     // Raise the front hem with the leading leg. Widen its arc so the rear stays clear.
     const lift=clamp(-Math.min(legs[0].thigh.rotation.x,legs[1].thigh.rotation.x)-.36,0,.61);
     pleats.rotation.set(-.015*activity-.29*lift,.038*sin(cycle)*activity,.019*sin(cycle-.33)*activity);
@@ -181,6 +170,24 @@ export function companions(scene,models,uniforms){
   const span=Math.max(1.2,Math.min(zoom,clearance));
   camera.position.copy(focus).addScaledVector(arm,span);
   camera.rotation.set(-tilt,yaw,0,'YXZ');
+  // A centred camera still sees the two lanes from different angles. Use
+  // the actual camera distance and eye origins, not the illustration's yaw.
+  // Use the path axis so dragging the camera can still reveal both profiles.
+  const frontal=1-smoothstep(abs(wrap(offset-PI)),0,.8);
+  for(const {girl,head,root,body,breath,cycle,curls,size} of cast){
+   eyeOrigin.copy(head.position).applyQuaternion(body.quaternion).multiplyScalar(size)
+    .applyQuaternion(root.quaternion).add(root.position).sub(p);
+   const lateral=X*eyeOrigin.x-Z*eyeOrigin.z;
+   const depth=Z*eyeOrigin.x+X*eyeOrigin.z;
+   const facing=frontal*Math.atan2(-lateral,span*cos(tilt)-depth);
+   const side=girl?-1:1;
+   const glance=smoothstep(sin(time*.73+side*.44),.86,1);
+   const gaze=facing+activity*(.014*sin(time*.63+side)-side*.16*glance);
+   head.rotation.set(.01*breath-.022*activity+.088*stair,gaze,0,'YXZ');
+   head.quaternion.premultiply(inverseTorso.copy(body.quaternion).invert());
+   if(curls)curls.rotation.set(.065+.04*cos(cycle*2-.9)*activity,-head.rotation.y*.76,
+    -.52*head.rotation.z+.054*sin(cycle-.5)*activity+.012*breath);
+  }
   return {angle:yaw,targets:cast,span,activity,heading:theta};
  }
  hide();
