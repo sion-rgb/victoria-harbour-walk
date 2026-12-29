@@ -51,11 +51,11 @@ function backpack(m){
  for(let d of sides){
   const X=k=>x+d*k;
   m.line([[X(.139),.925,-.247],[X(.152),1.036,-.245],[X(.147),1.199,-.246],[X(.108),1.259,-.232],[x,1.279,-.218]],.004,0x5c5458,NYLON);
-  m.line([[X(.124),.981,-.219],[X(.146),1.165,-.137],[X(.149),1.342,-.048],
-   [X(.151),1.332,.054],[X(.156),1.18,.107],[X(.161),1.051,.051],[X(.162),.954,-.109]],
+  m.line([[X(.124),.981,-.219],[X(.146),1.165,-.137],[X(.15),1.327,-.038],
+   [X(.148),1.314,.049],[X(.156),1.18,.107],[X(.161),1.051,.051],[X(.162),.954,-.109]],
    [.015,.02,.026,.023,.019,.016,.01],black,NYLON,30,10,.42);
   for(const j of [-1,1]){
-   m.line([[X(.151+.017*j),1.331,.053],[X(.154+.017*j),1.29,.088],[X(.156+.015*j),1.18,.112],[X(.159+.013*j),1.11,.094]],.00134,0x5b5257,NYLON,12,4);
+   m.line([[X(.15+.017*j),1.317,.053],[X(.154+.017*j),1.29,.088],[X(.156+.015*j),1.18,.112],[X(.159+.013*j),1.11,.094]],.00134,0x5b5257,NYLON,12,4);
   }
   m.block(X(.155),1.245,.108,.034,.013,.01,0x372f36);
   buckle(m,X(.156),1.188,.117,.019,.017,0xa49996);
@@ -74,14 +74,14 @@ function handbag(m){
   m.block(x-.069,.832,z+d*.078,.016,.119,.025,leather);
   m.block(x-.082,.84,z+d*.078,.01,.026,.032,honey,METAL);
   m.block(x-.088,.84,z+d*.078,.003,.017,.02,leather);
-  const strap=d<0?[[-.14,1.33,0],[-.164,1.313,-.111],[-.231,1.106,-.171],[x,.935,z-.11]]:
-   [[-.14,1.33,0],[-.139,1.304,.116],[-.162,1.15,.24],[-.216,1.056,.163],[x,.935,z+.11]];
+  const strap=d<0?[[-.14,1.34,0],[-.151,1.315,-.073],[-.18,1.236,-.131],[-.226,1.103,-.139],[x,.935,z-.11]]:
+   [[-.14,1.34,0],[-.14,1.309,.093],[-.154,1.228,.183],[-.17,1.15,.233],[-.23,1.044,.161],[x,.935,z+.11]];
   m.line(strap,.017,leather,0,21,9,.42);
   m.line(strap.map(([u,v,w])=>[u+.009,v,w+d*.007]),.0012,thread,0,21,4);
   m.line([[x-.045,.77,z+d*.117],[x,.774,z+d*.124],[x+.045,.77,z+d*.117]],.0023,thread);
   m.block(x,.936,z+d*.114,.046,.027,.009,honey,METAL);
  }
- buckle(m,-.14,1.225,.206,.018,.014,honey);
+ buckle(m,-.154,1.228,.184,.018,.014,honey);
  // A small enamel bear and star hang from the front clasp.
  for(let k=0;k<4;k++)m.oval(x-.009,.923-.014*k,z+.122,.007,.011,.004,honey,METAL,0,9);
  const X=x-.015,Y=.841,Z=z+.135;
@@ -96,105 +96,142 @@ function handbag(m){
 }
 function clothes(m,girl){
  const outer=girl?cream:coat,edge=girl?rib:hem;
- const rings=[[.807,.156,.13,.007],[.82,.169,.137,.006],[.876,.169,.131],[.954,.153,.114],[1.002,.147,.109],
-  [1.095,.14,.106],[1.14,.15,.112,.01],[1.21,.17,.129,.011],
-  [1.259,.18,.12],[1.312,.168,.094],[1.339,.117,.082],[1.35,.094,.077]];
- if(!girl)for(const row of rings){
-  if(row[0]>=.954&&row[0]<=1.14)row[1]=.164;
- }
- tailor(m,girl?blouse:tee,girl?[[1.068,.14,.105],...rings.filter(r=>r[0]>1.068)]:rings,
-  (u,t)=>tint(white,.89+.11*sin(t*2.9)+.035*cos(t*5.7)),36,(p,a,t)=>{
-   const front=Math.max(0,cos(a));
-   if(p.y>=1.312){
-    p.z+=front*(p.y===1.312?.024:.03);
-    p.y-=front*(p.y===1.312?.04:p.y===1.339?.055:.059);
+ // Cut the shirt and outer layer independently. The cardigan follows the
+ // high waistband, while the windbreaker broadens towards the shoulders.
+ const rings=girl?[
+  [1.017,.133,.105],[1.048,.131,.101],[1.072,.127,.10],[1.096,.132,.104,.003],
+  [1.13,.145,.111,.012],[1.161,.156,.122,.023],[1.192,.166,.133,.026],
+  [1.216,.169,.132,.025],[1.246,.175,.122,.017],[1.28,.155,.107,.009],
+  [1.311,.134,.094],[1.331,.113,.085],[1.344,.099,.076]]:
+  [[.783,.17,.13,.009],[.805,.177,.13,.008],[.864,.16,.124],[.917,.15,.116],
+   [1.004,.144,.107],[1.071,.149,.11],[1.144,.168,.124,.004],
+   [1.221,.187,.137,.008],[1.27,.177,.116,.003],[1.313,.144,.089],
+   [1.335,.114,.082],[1.348,.099,.076]];
+ const neckHeight=girl?1.344:1.348,drop=girl?.068:.052;
+ tailor(m,girl?blouse:tee,rings,
+  (u,t)=>tint(white,.875+.128*sin(t*2.81)+.026*cos(t*5.7)),48,(p,a,t,j)=>{
+   const front=Math.max(0,cos(a)),row=rings.length-1-j;
+   if(row<6){
+    const blend=[1,1.04,.959,.72,.415,.08][row];
+    p.z+=front*(girl?[.042,.049,.055,.042,.022,.005]:[.036,.039,.043,.02,.005,.001])[row];
+    p.y-=front*blend*drop;
+    p.y-=.029*sin(a)**2*blend*Math.min(1,row);
+    if(!girl){
+     p.x*=1-.045*blend*Math.min(1,row);
+     p.y-=.012*(1-front)*blend*Math.min(1,row);
+    }
    }else{
-    // Leave room for the raised thigh below the hem.
-    if(p.y<.86)p.z+=.046*cos(a)*sin(a)**2;
-    p.y+=.008*cos(3*a+t*13)*(1-t);
-    p.z+=.004*sin(8*a-3*t)*(1-t);
+    const tuck=1-T.MathUtils.smoothstep(p.y,girl?1.065:.832,girl?1.18:1.17);
+    p.y+=.005*cos(3*a+t*13)*tuck;
+    p.z+=.004*sin(8*a-3*t)*tuck;
+    if(girl)p.z+=.006*front*Math.exp(-(((p.y-1.18)/.068)**2))*sin(4*a)**2;
+    if(p.y<.86)p.z+=.038*cos(a)*sin(a)**2;
    }
   });
- // Start the neck on exactly the same contour as the last shirt ring.
- m.loft([[1.35,.094,.077],[1.366,.057,.058],[1.381,.046,.048],[1.411,.045,.05],[1.456,.044,.049]],
-  (u,t)=>{
-   const underChin=T.MathUtils.smoothstep(t,.27,.68)*(.81+.19*cos(u*tau));
-   return [1-.17*underChin,.831-.242*underChin,.733-.218*underChin];
-  },SKIN,36,1,(p,a,t,j)=>{
+ // A scooped neckline transitions into the collarbones before the neck.
+ m.loft([[neckHeight,.099,.076],[1.355,.078,.067],[1.365,.059,.054],
+   [1.38,.05,.052],[1.421,.049,.055],[1.449,.053,.056]],(u,t)=>{
+   const underChin=T.MathUtils.smoothstep(t,.34,.7)*(.79+.21*cos(u*tau));
+   return [1-.175*underChin,.841-.216*underChin,.751-.203*underChin];
+  },SKIN,48,1,(p,a,t,j)=>{
    const front=Math.max(0,cos(a));
-   if(!j){p.y-=.059*front;p.z+=.03*front}
-   if(j===1){p.y-=.015*front;p.z+=.006*front}
-   if(j>0)p.x*=girl?.835:.91;
+   p.y-=drop*front*[1,.67,.35,.11,0,0][j];
+   p.z+=front*(girl?.042:.036)*[1,.81,.48,.14,0,0][j];
+   if(j>1)p.x*=girl?.895:1.064;
   });
- const jacket=[[girl?.803:.79,.184,.14],[girl?.814:.802,.201,.155],[.866,.193,.149],
-  [.887,.195,.151],[.966,.168,.131],[1.012,.158,.121],[1.066,.161,.125],
-  [1.109,.168,.13,.007],[1.204,.184,.145,.008],[1.273,.194,.129],
-  [1.312,.185,.104],[1.346,.139,.091],[1.37,.101,.076,-.025]];
- if(girl)for(const row of jacket){
-  if(row[0]<1.045){row[1]+=row[0]<.89?.031:.017;row[2]+=row[0]<.89?.051:.036}
-  if(row[0]>=1.045&&row[0]<1.14)row[2]+=.012;
- }else for(const row of jacket){
-  if(row[0]>.89&&row[0]<1.14)row[1]=.18+.005*cos(21*row[0]);
- }
- const open=girl?.668:.565;
+ const jacket=girl?[
+  [.867,.223,.179],[.882,.231,.18],[.916,.214,.167],[.965,.184,.144],
+  [1,.162,.128],[1.046,.148,.12],[1.076,.15,.121],[1.113,.157,.126,.007],
+  [1.16,.176,.14,.019],[1.208,.189,.149,.023],[1.262,.194,.133,.01],
+  [1.303,.188,.107],[1.333,.151,.09],[1.352,.103,.08,-.017]]:
+  [[.778,.197,.156,.005],[.797,.199,.157,.005],[.861,.192,.146],[.925,.168,.13],
+   [1.005,.162,.126],[1.084,.169,.127],[1.151,.19,.143,.003],
+   [1.207,.207,.15,.006],[1.266,.219,.143],[1.303,.207,.123],
+   [1.324,.171,.108],[1.345,.119,.088,-.023]];
+ const open=girl?.667:.57;
  const fold=(p,a,t,j)=>{
-  const delta=.0039*sin(a*13.+t*5.2)+.0024*cos(a*21.-t*9.5);
+  const delta=(girl?.0029:.0042)*sin(a*13+t*5.2)+.00185*cos(a*21-t*9.5);
   p.x+=delta*sin(a);p.z+=delta*cos(a);
-  p.y+=.008*cos(5*a+j*.45)-.019*sin(a)**2*T.MathUtils.smoothstep(p.y,1.237,1.31);
+  const top=T.MathUtils.smoothstep(p.y,1.24,1.32);
+  p.y+=(.005*cos(5*a+j*.45)-.026*sin(a)**2*top);
+  // The loose plackets open slightly over the upper chest.
+  const spread=Math.exp(-(((p.y-1.22)/.092)**2))*Math.max(0,cos(a))**4;
+  p.x+=sin(a)*(girl?.054:.02)*spread;
+  if(girl)p.z+=.009*spread;
+  else if(j>7)p.z+=.008*cos(a);
+  if(girl&&p.y<1.02){
+   const drape=T.MathUtils.smoothstep(1.02-p.y,0,.107);
+   p.z+=.015*drape*cos(a);p.x+=.012*drape*sin(a);
+  }
  };
- tailor(m,girl?cardigan:shell,jacket,(u,t)=>tint(outer,.946+.066*sin(t*3.14)+.018*cos(18*u)),60,fold,open);
- // A ribbed neckline and a fine chain sit just above the undershirt.
- const collar=Array.from({length:19},(_,i)=>{
-  const a=(i/18-.5)*tau*.5;
-  return [.094*sin(a),1.35-.059*cos(a),.107*cos(a)];
+ tailor(m,girl?cardigan:shell,jacket,(u,t)=>tint(outer,.94+.067*sin(t*3.14)+.02*cos(18*u)),60,fold,open);
+ const collar=Array.from({length:25},(_,i)=>{
+  const a=(i/24-.5)*tau*.5;
+  return [.099*sin(a),neckHeight-drop*cos(a),(girl?.118:.112)*cos(a)];
  });
- m.line(collar,.0046,0xeee0db,KNIT,24);
- const neck=girl?honey:zip;
- m.line([[-.053,1.365,.042],[-.054,1.315,.091],[0,1.262,.12],[.054,1.315,.091],[.053,1.365,.042]],.0021,neck,METAL,20);
- m.oval(0,1.264,.121,.0038,.0046,.0037,neck,METAL,0,10);
- m.line([[0,1.265,.119],[0,1.223,.139]],.0035,neck,METAL);
- m.line([[-.013,1.249,.127],[.013,1.249,.127]],.0036,neck,METAL);
- m.oval(0,1.249,.131,.0035,.0035,.0021,0xfff2db,METAL,0,10);
+ m.line(collar,.0043,0xeee0db,KNIT,27);
+ const metal=girl?honey:zip;
+ const pendantY=girl?1.232:1.254,pendantZ=girl?.162:.147;
+ for(const d of sides){
+  m.line([[d*.052,1.366,.032],[d*.056,1.315,girl?.093:.091],
+    [d*.029,pendantY+.03,pendantZ-.012],[0,pendantY,pendantZ]],.00215,metal,METAL,15);
+ }
+ m.oval(0,pendantY,pendantZ,.0038,.0046,.0037,metal,METAL,0,10);
+ m.line([[0,pendantY,pendantZ],[0,pendantY-.042,pendantZ+(girl?.005:.004)]],.0035,metal,METAL);
+ m.line([[-.013,pendantY-.016,pendantZ+.004],[.013,pendantY-.016,pendantZ+.004]],.0036,metal,METAL);
  for(let d of sides){
   const ends=jacket.map(([y,w,h,z=0],j)=>{
    const p={x:d*w*sin(open),y,z:z+h*cos(open)};
    fold(p,d>0?open:tau-open,j/(jacket.length-1),j);
    return [p.x,p.y,p.z];
   });
+  if(!girl){
+   // A folded facing closes the space between the zipper and the lining.
+   m.grid(3,ends.length-1,false,(u,t,i,j)=>{
+    const [x,y,z]=ends[j];return new T.Vector3(x+d*.021*u,y,z-.027*u);
+   },hem,NYLON);
+  }
   ends.push([d*.078,1.353,-.021],[d*.053,1.35,-.063]);
-  m.line(ends,girl?.016:.009,edge,girl?KNIT:NYLON,38);
-  m.line(ends.map(([x,y,z])=>[x-d*(girl?.009:.004),y,z+.006]),girl?.009:.0028,girl?cream:zip,girl?KNIT:METAL,44);
-  m.line(ends.slice(0,12).map(([x,y,z])=>[x+d*(girl?.01:.005),y,z+(girl?.014:.009)]),
+  m.line(ends,girl?.0125:.0073,edge,girl?KNIT:NYLON,38);
+  m.line(ends.map(([x,y,z])=>[x-d*(girl?.009:.004),y,z+.006]),girl?.008:.0028,girl?cream:zip,girl?KNIT:METAL,44);
+  m.line(ends.slice(0,jacket.length).map(([x,y,z])=>[x+d*(girl?.01:.005),y,z+(girl?.014:.009)]),
    girl?.00135:.0016,girl?0xfff4d9:0x696068,0,40,5);
   if(girl){
-   if(d===1)for(let i of [2,4,6,8]){
+   if(d===1)for(let i of [1,4,7,9]){
     const [x,y,z]=ends[i];
-    m.oval(x,y,z+.017,.014,.015,.006,0x926246,METAL,0,12);
+    m.oval(x,y,z+.017,.0125,.013,.006,0x926246,METAL,0,12);
     m.oval(x,y,z+.024,.008,.009,.003,honey,METAL,0,11);
     m.oval(x,y,z+.027,.004,.005,.0015,0xaa7148,METAL,0,9);
    }
   }else{
-   m.line([[d*.16,.922,.086],[d*.132,1.009,.093],[d*.12,1.062,.105]],.006,black);
-   m.block(d*.126,1.039,.101,.01,.032,.008,zip,METAL);
+   m.line([[d*.142,.934,.085],[d*.128,1.009,.089],[d*.118,1.062,.098]],.004,black);
+   m.block(d*.121,1.039,.096,.01,.032,.008,zip,METAL);
    m.line([[d*.084,1.323,.089],[d*.112,1.241,.136],[d*.122,1.142,.106]],.0044,black);
    m.line([[d*.122,1.142,.106],[d*.118,1.11,.097]],.0043,zip,METAL);
-   // Rolled edge of the lower pocket, just below the watch.
-   const pocket=(u,t)=>{
-    const a=.521+u*.802;
-    return new T.Vector3(d*(.194+.012*t)*sin(a),.787+t*(.094-.045*u),(.162+.014*t)*cos(a)+.054*sin(t*1.76)*(1-.83*u**5));
+   // Zip pocket facing sewn into the front panel. The upper edge follows
+   // the diagonal from the side seam down towards the zip.
+   const seam=(u,t)=>{
+    const a=.685+u*.78;
+    const y=.773+.136*t*(.44+.56*u);
+    const w=.2-.003*t*u;
+    const p=new T.Vector3(d*w*sin(a),y,.005+.156*cos(a));
+    const lip=.005+.035*t*(1-u**3);
+    p.x+=d*lip*sin(a);p.z+=lip*cos(a);
+    return p;
    };
-   m.grid(13,5,false,pocket,(u,t)=>tint(coat,.94+.1*t-.24*u+.08*sin(18*u+t)),NYLON);
-   m.line([0,.25,.5,.75,1].map(u=>pocket(u,1).toArray()),.0048,hem,NYLON,13);
+   m.grid(16,6,false,seam,(u,t)=>tint(coat,.94+.068*t-.194*u+.044*sin(18*u+t)),NYLON);
+   m.line([0,.24,.5,.76,1].map(u=>seam(u,1).toArray()),.005,hem,NYLON,14);
+   m.line([0,.24,.5,.76,1].map(u=>seam(u,.875).toArray()),.0012,0x716975,NYLON,14,5);
   }
  }
  if(girl){
-  m.loft([[.792,.245,.224],[.8,.252,.225],[.842,.247,.223],[.849,.23,.211]],rib,KNIT,64,1,fold,open);
-  m.loft([[1.051,.147,.123],[1.098,.144,.12]],leather,0,36,1,p=>{if(p.z<0)p.z*=.88});
-  buckle(m,0,1.075,.132,.024,.017,honey);
-  m.line([[0,1.075,.134],[.024,1.075,.134]],.0021,honey,METAL);
+  m.loft([[.861,.222,.18],[.869,.23,.183],[.895,.227,.181],[.902,.222,.175]],rib,KNIT,64,1,fold,open);
+  m.loft([[1.018,.141,.117],[1.024,.14,.116],[1.062,.137,.111],[1.066,.136,.11]],leather,0,36);
+  buckle(m,0,1.043,.121,.024,.017,honey);
+  m.line([[0,1.043,.125],[.024,1.043,.125]],.0021,honey,METAL);
   for(const d of sides){
-   m.block(d*.052,1.075,.114,.012,.042,.009,0x4c3331);
-   m.oval(d*.038,1.075,.12,.0024,.0025,.002,0xba9063,METAL,0,8);
+   m.block(d*.049,1.043,.108,.012,.043,.009,0x4c3331);
+   m.oval(d*.034,1.043,.113,.0024,.0025,.002,0xba9063,METAL,0,8);
   }
   handbag(m);
  }else{
@@ -222,33 +259,37 @@ function clothes(m,girl){
   for(const d of sides){
    m.line([seam[d>0?0:30],[d*.086,1.336,.077],[d*.101,1.308,.094]],.0028,zip,METAL);
   }
-  m.loft([[.745,.023,.02],[.762,.062,.041],[.781,.115,.065],[.851,.154,.089],[.882,.149,.097]],0x464150);
+  tailor(m,joggers,[[.724,.012,.018],[.751,.069,.057],[.79,.109,.079],[.836,.151,.092],[.873,.149,.093]],pants,32,null,0,.31,.49);
   backpack(m);
  }
 }
 function skirt(parent,mat){
  const m=new Sculpt();
  const folds=(p,a,t)=>{
-  const f=(1-.84*t)*(.014*sin(20*a)+.004*sin(40*a));
-  p.z+=f*cos(a);p.x+=f*sin(a);p.y+=.007*sin(6*a)*(1-t);
+  // Wider pressed panels at the hem narrow into the waistband.
+  const f=(1-.96*t)*(.016*sin(18*a)+.004*sin(36*a));
+  p.z+=f*cos(a);p.x+=f*sin(a);
+  p.y+=(.005*sin(6*a)+.006*sin(3*a+1.2))*(1-t);
  };
- const rows=Array.from({length:19},(_,i)=>{
-  const t=i/18,k=pow(1-t,1.49);
-  return [.758+t*.308,.147+.115*k,.109+.105*k];
+ const rows=Array.from({length:21},(_,i)=>{
+  const t=i/20,k=1-t;
+  return [.737+.297*t,.132+.121*k+.006*sin(Math.PI*k),.106+.104*k];
  });
- m.loft(rows,(u,t)=>tint(0x957c7b,(1-.28*t)*(.946+.108*sin(20*u*tau)+.064*sin(40*u*tau))),PLAID,160,1,folds);
- m.loft([[.75,.217,.18],[.759,.262,.214]],0x54424d,0,120,1,(p,a)=>folds(p,a,0));
- const mesh=m.attach(parent,mat,0,1.055,0);
- mesh.position.y=1.055-HIP;
+ m.loft(rows,(u,t)=>tint(0x997f7a,(1-.23*t)*(.95+.146*sin(18*u*tau)+.048*sin(36*u*tau))),PLAID,144,1,folds);
+ m.loft([[.734,.215,.175],[.737,.255,.209]],0x55414d,0,144,1,(p,a)=>folds(p,a,0));
+ const mesh=m.attach(parent,mat,0,1.033,0);
+ mesh.position.y=1.033-HIP;
  return mesh;
 }
 function arm(parent,mat,girl,d){
- const m=new Sculpt(),x=(girl?.165:.177)*d,y=1.272;
+ const m=new Sculpt(),x=(girl?.181:.195)*d,y=girl?1.266:1.254;
  const c=girl?cream:coat,k=girl?knitSleeve:windSleeve;
- const rings=[[.935,.001],[.941,.04],[.957,.052],[.973,.06],[1.008,.067],[1.022,.073],[1.068,.062],[1.096,.08],[1.129,.071],[1.147,.078],[1.179,.07],[1.215,.071],[1.263,.074],[1.294,.064],[1.316,.042],[1.329,.003]];
+ const rings=[[.943,.001],[.941,.04],[.957,.052],[.973,.06],[1.008,.067],[1.022,.073],[1.068,.062],[1.096,.08],[1.129,.071],[1.147,.078],[1.179,.07],[1.215,.071],[1.263,.074],[1.294,.064],[1.316,.042],[1.329,.003]];
  tailor(m,k,rings.map(([y,r])=>[y,r,r*.97,0,0]),(u,t)=>tint(c,.93+.07*sin(4*t)+.038*cos(u*tau*2+t*15)),28,(p,a,t)=>{
   p.y-=d*.013*sin(a)*T.MathUtils.smoothstep(p.y,1.21,1.292);
-  p.y+=.007*sin(a*3+t*13)+.012*cos(a-11*t)*sin(3*t);
+  p.y+=.0045*sin(a*3+t*13)+.008*cos(a-11*t)*sin(3*t);
+  // Round the sleeve cap where it joins the sloping shoulder.
+  p.y-=(girl?.006:.011)*T.MathUtils.smoothstep(p.y,1.258,1.332);
   p.x+=.004*sin(a*6+t*8);p.z+=.004*sin(a*4-t*18);
  },0,0,girl?.59:.8,d);
  if(!girl){
@@ -286,14 +327,19 @@ function arm(parent,mat,girl,d){
   hand.line(fingers,[.009,.0081,.0072,.005],(u,t)=>tint(skin,1-.055*t),SKIN,9,6);
   hand.oval(...fingers[3],.0056,.0056,.0056,skin,SKIN,0,7);
  }
- const lower=fore.attach(upper,mat,0,.996,0);lower.position.y=(.996-y)*1.04;
+ const armScale=girl?1.075:1.145;
+ const lower=fore.attach(upper,mat,0,.996,0);lower.position.y=(.996-y)*armScale;
  const wrist=hand===fore?null:hand.attach(lower,mat,0,.758,0);
- if(wrist)wrist.position.y=(.758-.996)*1.04;
+ if(wrist)wrist.position.y=(.758-.996)*armScale;
+ const width=girl?.708:.747;
+ upper.geometry.scale(width,armScale,girl?.752:.782);
+ lower.geometry.scale(width,armScale,girl?.765:.833);
+ if(wrist)wrist.geometry.scale(.94,1.13,.96);
  return {upper,lower,wrist};
 }
 function trainer(parent,mat,girl){
  const s=new Sculpt(),mid=girl?0xd7bfb0:0xb9afb2;
- s.loft([[.002,.051,.117,.048],[.008,.061,.13,.048],[.015,.062,.131,.048],[.026,.062,.13,.048]],0x504955,0,24,.72);
+ s.loft([[.002,.001,.001,.048],[.002,.051,.117,.048],[.008,.061,.13,.048],[.015,.062,.131,.048],[.026,.062,.13,.048]],0x504955,0,24,.72);
  s.loft([[.014,.062,.132,.048],[.034,.065,.134,.048],[.05,.061,.13,.048]],white,0,28,.72);
  s.loft([[.049,.061,.125,.05],[.072,.058,.119,.048],[.085,.057,.104,.035],
   [.111,.056,.077,.009],[.132,.051,.063,.003],[.132,.038,.053]],girl?0xe2d4cd:0xcec7ce,0,26,.78);
@@ -324,7 +370,7 @@ function trainer(parent,mat,girl){
 // Blend the top of each moving thigh into the pelvis. A rigid cylinder
 // rotating from the hip otherwise slices through the shirt or skirt.
 // The knee, foot and pocket keep the full rotation from the walking rig.
-function bindHip(thigh){
+export function bindHip(thigh){
  const {position,normal}=thigh.geometry.attributes;
  const start=-.216,end=-.075;
  const vertices=[];
@@ -363,8 +409,8 @@ function leg(parent,mat,girl,d){
    [.344,.056,.069,-.017,-d*.002],[.381,.055,.067,-.014],[.443,.05,.056],[.484,.053,.057],[.495,.042,.043],[.508,.014,.023]],socks);
  }else{
   const pleat=(p,a,t)=>{p.y+=.014*cos(3*a+12*t);p.x+=.004*sin(7*a+4*t);p.z+=.006*sin(4*a+8*t)};
-  tailor(top,joggers,[[.421,.059,.067],[.449,.069,.078],[.481,.08,.089],[.511,.081,.09],[.538,.076,.091],
-   [.569,.084,.094],[.71,.091,.111],[.761,.092,.102],[.826,.09,.098],[.896,.083,.09]],pants,32,pleat,0,0,.484,d);
+  tailor(top,joggers,[[.421,.059,.067],[.449,.069,.078],[.481,.076,.085],[.511,.077,.088],[.538,.076,.091],
+   [.569,.084,.094],[.71,.09,.105],[.761,.092,.102],[.826,.09,.098],[.9,.088,.094]],pants,32,pleat,0,0,.484,d);
   // The cargo flap sits on the diagonal between the front and outer seams.
   const pocket=top.p.length;
   top.loft([[.578,.01,.048,.008,d*.084],[.584,.018,.065,.008,d*.085],[.635,.023,.067,.008,d*.086],[.729,.018,.072,.008,d*.09],[.735,.01,.06,.008,d*.088]],0x403c46,NYLON,20,.374);
@@ -378,13 +424,13 @@ function leg(parent,mat,girl,d){
   top.block(d*.097,.68,.076,.011,.037,.007,zip,METAL);
   for(let i=pocket;i<top.p.length;i+=3){
    const x=top.p[i],z=top.p[i+2],a=d*.581;
-   top.p[i]=x*cos(a)-z*sin(a)+d*(.001-.028*(top.p[i+1]-.69));
-   top.p[i+2]=x*sin(a)+z*cos(a)+.01;
+   top.p[i]=(x*cos(a)-z*sin(a))*.932+d*(.002-.056*(top.p[i+1]-.69));
+   top.p[i+2]=(x*sin(a)+z*cos(a))*.943+.013;
   }
   shin.loft([[.106,.034,.042],[.19,.039,.044]],skin,SKIN);
   shin.loft([[.157,.046,.054],[.193,.052,.062]],hem,KNIT);
-  tailor(shin,joggers,[[.18,.049,.056],[.201,.063,.075],[.229,.071,.08],[.246,.063,.072],[.274,.068,.077],
-    [.309,.071,.076],[.374,.079,.087,-.008],[.437,.075,.083],[.474,.079,.088],[.513,.073,.078]],pants,32,pleat,0,.45,1,d);
+  tailor(shin,joggers,[[.18,.049,.056],[.201,.063,.075],[.229,.071,.08],[.246,.06,.07],[.274,.068,.077],
+    [.309,.071,.076],[.374,.076,.086,-.008],[.437,.075,.083],[.474,.079,.088],[.513,.073,.078]],pants,32,pleat,0,.45,1,d);
  }
  const thigh=top.attach(parent,mat,0,HIP,0);thigh.position.x=d*(girl?.082:.09);
  const calf=shin.attach(thigh,mat,0,KNEE,0);calf.position.y=KNEE-HIP;
@@ -393,33 +439,29 @@ function leg(parent,mat,girl,d){
 export function outfit(root,mat,girl){
  const m=new Sculpt();clothes(m,girl);
  const body=m.attach(root,mat,0,HIP,0);
- const sx=girl?.774:.829,sz=girl?.8:.85;
+ const sx=girl?.785:.824,sz=girl?.82:.853;
  body.geometry.scale(sx,1,sz);
  if(!girl){
   // Raise the jacket hem and trouser rise without displacing the hood.
   const pos=body.geometry.attributes.position;
   for(let i=0;i<pos.count;i++){
    const y=pos.getY(i);
-   pos.setY(i,y+.048*(1-T.MathUtils.smoothstep(y,-.039,.376)));
+   pos.setY(i,y+.013*(1-T.MathUtils.smoothstep(y,-.066,.348)));
   }
   body.geometry.computeBoundingSphere();
  }
- const pleats=girl?skirt(root,mat):null;
+ const pleats=girl?skirt(body,mat):null;
  if(pleats)pleats.scale.set(.792,1,.79);
  const legs=sides.map(d=>leg(root,mat,girl,d));
  for(const leg of legs){
   const {thigh,calf,foot}=leg;
-  thigh.position.x*=girl?.838:.91;
-  thigh.geometry.scale(girl?.897:.929,thighLength,sz);
+  thigh.position.x*=girl?.85:.913;
+  thigh.geometry.scale(girl?.872:.867,thighLength,girl?.828:.856);
   leg.blendHip=bindHip(thigh);
-  calf.position.y=-UPPER;calf.geometry.scale(girl?.868:.9,calfLength,sz);
-  foot.position.y=-LOWER;foot.geometry.scale(girl?1.005:1.063,1.04,girl?.944:1);
+  calf.position.y=-UPPER;calf.geometry.scale(girl?.836:.851,calfLength,girl?.827:.85);
+  foot.position.y=-LOWER;foot.geometry.scale(girl?.898:.944,.955,girl?.933:.982);
  }
  const arms=sides.map(d=>arm(body,mat,girl,d));
- for(const {upper,lower,wrist} of arms){
-  // Keep the elbow frame orthonormal when the forearm bends up to the strap.
-  upper.position.x*=sx;
-  for(const section of [upper,lower,wrist])if(section)section.geometry.scale(.976*sx,1.04,.99*sz);
- }
+ for(const {upper} of arms)upper.position.x*=sx;
  return {body,pleats,arms,legs};
 }

@@ -58,10 +58,10 @@ function softFace(m){
 
 // Bob's neutral head, acetate frame and hinge pins share the animated mesh.
 // Each part stores vertex and index counts, XYZ in 10 µm units, then indices.
-function fittedFace(m){
+function fittedFace(m,bare){
  const data=new Int16Array(bobPortrait.buffer,bobPortrait.byteOffset,bobPortrait.byteLength/2);
  let k=0;
- for(const kind of [FACE,0,METAL]){
+ for(const kind of bare?[FACE]:[FACE,0,METAL]){
   const start=m.p.length/3,count=data[k++],indices=data[k++];
   for(let i=0;i<count;i++){
    const x=data[k++]/1e5,y=data[k++]/1e5,z=data[k++]/1e5;
@@ -79,13 +79,23 @@ function fittedFace(m){
  }
 }
 
-function face(m,girl){
+export function face(m,girl,second=false){
  const offset=m.uvs.length;
- if(girl)softFace(m);else fittedFace(m);
+ if(girl)softFace(m);else fittedFace(m,second);
  for(let k=offset;k<m.uvs.length&&m.uvs[k+2]===FACE;k+=3){
   m.uvs[k]=m.p[k]/(girl?.00134:.00148);
   const x=m.uvs[k],y=-m.p[k+1]/(girl?.00138:.00151);
   m.uvs[k+1]=Math.min(85,Math.max(-50,y));
+  if(second){
+   // Change the jaw, nose and temples in geometry, keeping the texture
+   // coordinates in the neutral, level eye frame.
+   const cheek=smooth((y-7)/51);
+   m.p[k]*=girl?1-.047*cheek:1-.042*cheek;
+   m.p[k+1]*=girl?1.012:.974;
+   m.p[k+2]+=(girl?-.002:.003)*Math.exp(-((x*x+(y-23)**2)/130))*m.colors[k+2];
+   m.colors[k]-=.12*smooth((abs(x)-43)/21)+.12*smooth((-y-25)/29);
+   continue;
+  }
   // Soft contact shadows under the temples and the irregular hairline.
   const fringe=girl?Math.max(-48+.66*abs(x-5),-9-.055*(x+13)**2):
                     Math.max(-52+.72*Math.max(-x,0),-24-.085*(x+11)**2);
@@ -101,7 +111,7 @@ function face(m,girl){
    [d*(x+.012),-.041,.027],[d*(x+.002),-.051,.026]],.0021,0xffdfc4,SKIN,15);
   m.line([[d*(x+.008),-.044,.033],[d*(x+.001),-.038,.036],[d*(x+.01),-.026,.036],[d*(x+.008),-.017,.033]],
    [.0014,.0031,.0017,.0008],0xffcbab,SKIN,9,6);
-  if(girl){
+  if(girl&&!second){
    m.line([[d*.087,-.052,.033],[d*.087,-.079,.068]],.0016,gold,METAL);
    m.oval(d*.087,-.063,.053,.0038,.004,.004,0xffe7c4,METAL,0,9);
    flower(m,d*.087,-.082,.066,.0126);
@@ -121,7 +131,7 @@ function flower(m,x,y,z,size){
 
 // A lock starts inside its neighbours, widens over the arc, then tapers
 // down to a point. Vary the parting and the shadows at the root.
-function lock(m,points,w,c,steps=14,flat=.55){
+export function lock(m,points,w,c,steps=14,flat=.55){
  const shade=(u,t)=>tint(c,(.83+.12*cos((u-.23)*tau)+.21*sin(t*PI))*(1-.115*t));
  m.line(points,[w*.25,w*.79,w,w*.83,w*.46,w*.018],shade,HAIR,steps,w<.008?5:8,flat);
 }
@@ -393,9 +403,9 @@ export function portrait(parent,mat,girl){
  const head=m.attach(parent,mat);
  // The two drawings have different head-to-height ratios. Keep the
  // longer locks in shoulder space even when the crown is scaled down.
- if(girl)head.scale.set(.851,.826,.827);
- else head.scale.set(.782,.768,.782);
+ if(girl)head.scale.set(.864,.846,.846);
+ else head.scale.set(.827,.817,.822);
  const curls=girl?curlsMesh(head,mat,strand,rand):null;
- if(curls)curls.scale.set(1.08,1.16,1.157);
+ if(curls)curls.scale.set(1.063,1.119,1.16);
  return {head,curls};
 }

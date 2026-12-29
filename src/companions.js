@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {pairPoint as point} from './route.js';
 import {outfit,HIP,eyeLine,ANKLE,UPPER,LOWER} from './outfits.js';
+import {coastalOutfit,linkHands} from './coast-outfits.js';
+import {coastalHead,coastalExpressions} from './sea-faces.js';
 import {portrait} from './portrait.js';
 import {v,wardrobe,PI,tau,sin,cos,abs} from './sculpt.js';
 import {walkSurface} from './walk-surface.js';
@@ -9,12 +11,13 @@ const {clamp,lerp,smoothstep}=T.MathUtils;
 const wrap=x=>Math.atan2(sin(x),cos(x));
 const reach=UPPER+LOWER;
 
-function makeWalker(parent,mat,girl){
- const root=new T.Group(),size=girl?.951:1.032;
+function makeWalker(parent,mat,girl,second){
+ const root=new T.Group(),size=second?(girl?.972:1.043):(girl?.951:1.032);
  parent.add(root);root.scale.setScalar(size);
- const suit=outfit(root,mat,girl);
- const {head,curls}=portrait(suit.body,mat,girl);
- head.position.set(0,eyeLine(girl)-HIP,.011);
+ const suit=(second?coastalOutfit:outfit)(root,mat,girl);
+ const {head,curls}=(second?coastalHead:portrait)(suit.body,mat,girl);
+ const neckDrop=second?(girl?.02:.009):(girl?.013:.019);
+ head.position.set(0,eyeLine(girl)-HIP-neckDrop,.011);
  return {root,size,girl,...suit,head,curls};
 }
 
@@ -39,23 +42,23 @@ function plantFoot({thigh,calf,foot},z,drop,pitch){
 function poseArm({upper,lower,wrist},girl,i,cycle,activity,breath){
  const d=i?1:-1;
  if(girl&&i===0){
-  upper.rotation.set(.233,0,-.309);
-  lower.rotation.set(-2.332,0,.075);
+  upper.rotation.set(.23,0,-.279);
+  lower.rotation.set(-2.319,0,.095);
   return;
  }
  const swing=-d*cos(cycle)*activity;
  const rest=(1-activity)*(girl?-.085:.082*d);
- upper.rotation.set(.132+.335*swing+rest+.012*breath,d*.074,d*((girl?.194:.126)+.044*activity));
+ upper.rotation.set(.132+.335*swing+rest+.012*breath,d*.074,d*((girl?.209:.111)+.044*activity));
  lower.rotation.set(-.334-.156*Math.max(0,-swing)+rest*.52,0,-d*(girl?.061:.12));
  if(wrist){
   // Tuck both hands behind the pocket edges, then release them as the walk begins.
   const tuck=1-smoothstep(activity,.01,.92);
-  upper.rotation.x=lerp(upper.rotation.x,i?.391:.398,tuck);
-  upper.rotation.z=lerp(upper.rotation.z,d*(i?.239:.267),tuck);
+  upper.rotation.x=lerp(upper.rotation.x,i?.518:.554,tuck);
+  upper.rotation.z=lerp(upper.rotation.z,d*(i?.204:.159),tuck);
   upper.rotation.y*=1-tuck;
-  lower.rotation.x=lerp(lower.rotation.x,i?-1.64:-1.69,tuck);
-  lower.rotation.z=lerp(lower.rotation.z,-d*(i?.361:.385),tuck);
-  wrist.rotation.set(1.852*tuck,0,-d*.24*tuck);
+  lower.rotation.x=lerp(lower.rotation.x,i?-1.695:-1.775,tuck);
+  lower.rotation.z=lerp(lower.rotation.z,-d*(i?.264:.203),tuck);
+  wrist.rotation.set((i?1.914:1.979)*tuck,d*.15*tuck,-d*.57*tuck);
  }
 }
 function shadowPool(scene){
@@ -71,10 +74,26 @@ function shadowPool(scene){
  }};
 }
 
-export function companions(scene,models,uniforms){
- const world=walkSurface(scene,models),mat=wardrobe(uniforms);
+export function companions(scene,models,uniforms,initial=1){
+ const world=walkSurface(scene,models);
  const rig=new T.Group();scene.add(rig);
- const cast=[makeWalker(rig,mat,false),makeWalker(rig,mat,true)];
+ // Keep the camera, route sampler, gait and shadows alive across changes.
+ let current,cast=[],mat;
+ function select(which){
+  if(current===which)return;
+  const second=which===2,next=wardrobe(uniforms,second?coastalExpressions():null);
+  const incoming=[false,true].map(girl=>makeWalker(rig,next,girl,second));
+  for(const actor of cast){
+   rig.remove(actor.root);
+   actor.root.traverse(o=>o.geometry?.dispose());
+  }
+  if(mat){
+   mat.uniforms.portraits.value.dispose();
+   mat.dispose();
+  }
+  cast=incoming;mat=next;current=which;
+ }
+ select(initial);
  const shadows=shadowPool(scene),inverseTorso=new T.Quaternion(),eyeOrigin=v();
  let prev=-100,theta=0,follow=0,activity=0,focusY=0,zoom=0,clearance=10,phase=0;
  function hide(){
@@ -130,27 +149,35 @@ export function companions(scene,models,uniforms){
     const target=targets[i];
     plantFoot(legs[i],target.advance/size,(pelvis-target.ankle)/size,target.pitch);
     // Offset the relaxed knee and let the feet fall back into line in motion.
-    const lean=(girl?(i?-.02:.021):(i?.012:-.039))*(1-activity);
+    const lean=(girl?(i?-.027:.012):(i?.034:-.054))*(1-activity);
     legs[i].thigh.rotation.z=lean;
-    legs[i].calf.rotation.z=girl?-1.92*lean:0;
+    legs[i].calf.rotation.z=girl?-1.51*lean:0;
     legs[i].foot.rotation.z=-lean-legs[i].calf.rotation.z;
     legs[i].blendHip();
     legs[i].foot.rotation.y=(i?1:-1)*(.055+(girl?(i?.063:.143):(i?.322:.10))*(1-activity));
-    poseArm(arms[i],girl,i,cycle,activity,breath);
+    if(current===1)poseArm(arms[i],girl,i,cycle,activity,breath);
    }
-   body.rotation.set(.01+.045*activity+.052*stair,.077*cos(cycle)*activity,
-    (-.017*sin(cycle)+.006*breath)*activity);
+   // Rest on one leg and counter-rotate the shoulders. The head is
+   // levelled separately so torso movement never tilts the portraits.
+   const rest=(1-activity)*(1-stair);
+   body.rotation.set(.01+.045*activity+.052*stair,
+    .077*cos(cycle)*activity-side*.113*rest,
+    (-.017*sin(cycle)+.003*breath)*activity+side*.011*rest);
+   // At rest the shoulders turn around the neck, keeping both faces centred.
+   body.position.x=-eyeOrigin.copy(actor.head.position).applyQuaternion(body.quaternion).x*(1-activity);
    body.position.y=.0035*breath;
    actor.breath=breath;
    actor.cycle=cycle;
+   actor.drape?.(legs,cycle,activity,jump);
    if(pleats){
     // Raise the front hem with the leading leg. Widen its arc so the rear stays clear.
     const lift=clamp(-Math.min(legs[0].thigh.rotation.x,legs[1].thigh.rotation.x)-.36,0,.61);
-    pleats.rotation.set(-.015*activity-.29*lift,.038*sin(cycle)*activity,.019*sin(cycle-.33)*activity);
-    pleats.scale.z=.79+.021*activity+.264*lift;
+    pleats.rotation.set(-.034*activity-.18*lift,.017*sin(cycle)*activity,.012*sin(cycle-.33)*activity);
+    pleats.scale.z=.79+.026*activity+.139*lift;
    }
    shadows.add(x,ground,z,theta,.78,.82);
   }
+  if(current===2)linkHands(cast,theta,phase,activity);
   shadows.mesh.instanceMatrix.needsUpdate=true;
   // The orbit follows the path tangent, independent of the first-person landmark framing.
   const narrow=1-smoothstep(camera.aspect,.5,1.19);
@@ -175,7 +202,7 @@ export function companions(scene,models,uniforms){
   // Use the path axis so dragging the camera can still reveal both profiles.
   const frontal=1-smoothstep(abs(wrap(offset-PI)),0,.8);
   for(const {girl,head,root,body,breath,cycle,curls,size} of cast){
-   eyeOrigin.copy(head.position).applyQuaternion(body.quaternion).multiplyScalar(size)
+   eyeOrigin.copy(head.position).applyQuaternion(body.quaternion).add(body.position).multiplyScalar(size)
     .applyQuaternion(root.quaternion).add(root.position).sub(p);
    const lateral=X*eyeOrigin.x-Z*eyeOrigin.z;
    const depth=Z*eyeOrigin.x+X*eyeOrigin.z;
@@ -191,5 +218,5 @@ export function companions(scene,models,uniforms){
   return {angle:yaw,targets:cast,span,activity,heading:theta};
  }
  hide();
- return {frame,hide};
+ return {frame,hide,select};
 }

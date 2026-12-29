@@ -239,3 +239,16 @@ body.picking #views{visibility:hidden}
 @media(max-height:550px){#views{top:calc(59px + env(safe-area-inset-top))}}
 #loading.failed{pointer-events:auto;z-index:10}
 #retry{margin:24px auto 0;background:var(--gold);color:#262534;padding:13px 22px;border-radius:26px;font-weight:650}
+
+.view-divider{height:17px;width:1px;background:#ffffff50;margin:0 3px}
+#views #couple{gap:6px;padding-right:10px}
+#views #couple svg{color:var(--gold);width:19px;height:19px}
+#coupleNumber{font:600 11px/1.65 Arial,sans-serif;color:var(--gold);letter-spacing:.06em}
+#coupleNote{position:absolute;top:calc(100% + 7px);right:0;max-width:100%;border-radius:16px;background-color:#101b33cd;padding:8px 14px;font-size:12px;pointer-events:none}
+@media(hover:hover){#couple:hover{background:#ffffff29}}
+@media(max-width:820px),(max-height:550px){
+ #views #couple{gap:4px;padding:0 8px}
+ #views #couple svg{width:17px;height:17px}
+}
+@media(max-width:360px){#views button,#views #couple{padding:0 7px}#views #couple svg{display:none}}
+@media(max-width:319px){#views button,#views #couple{padding:0 5px}#views button svg{display:none}}

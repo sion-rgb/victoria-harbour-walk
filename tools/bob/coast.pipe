@@ -1,0 +1,17 @@
+# Bob 1.3.3. Small fittings on the second pair, measured in metres.
+# Local -Y faces the lens, Z is up. The strap terminates at the cold shoe.
+cameraCase = box(.144,.049,.078) | bevel(all,.007,segs=2)
+cameraCap = box(.145,.051,.015,z0=.027) | bevel(all,.003,segs=1)
+viewfinder = extrude2d([(-.028,0),(.028,0),(.018,.018),(-.016,.018)],-.021,.021) | rot(90,0,0) | move(0,0,.041)
+focus = revolve([(0,0),(.037,0),(.037,.011),(.034,.012),(.034,.015),(.038,.016),(.038,.037),(.035,.039),(.035,.045),(.032,.048),(.029,.048),(.027,.042),(0,.042)],segs=28) | rot(90,0,0)
+filter = pipe(.0355,.032,.004,z0=.042,segs=28) | rot(90,0,0)
+glass = revolve([(0,.046),(.012,.045),(.026,.043),(.028,.039),(0,.037)],segs=24) | rot(90,0,0) | smooth()
+dial = cyl(.011,.009,segs=16) | bevel(rim,.001)
+# A pair of open hoops and a matching gold barrette.
+hoop = torus(.012,.00168,segs=22,rings=6) | rot(90,0,0) | smooth()
+barrette = extrude2d(rect2d(.045,.008,r=.003,segs=3) | cut2d(rect2d(.039,.004,r=.001)), -.002,.002) | rot(90,0,0) | rot(0,-22,0)
+satchel = box(.185,.071,.129) | bevel(all,.017,segs=3)
+foldover = box(.181,.017,.078) | bevel(vertical,.006,segs=2)
+clasp = box(.039,.012,.021) | bevel(all,.004,segs=2)
+watchBand = pipe(.036,.027,.025,segs=18) | scale(.905,1.14,1)
+watchFace = cyl(.018,.008,segs=22) | rot(0,90,0)

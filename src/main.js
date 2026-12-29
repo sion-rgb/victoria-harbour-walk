@@ -40,6 +40,7 @@ scene.add(skyline);
 const uniforms={vehicles:{value:Array.from({length:8},()=>new T.Vector4())},day:{value:1},night:{value:0},clock:{value:0},noiseMap:{value:texture()},leaves:{value:leafTexture()}};
 const params=new URLSearchParams(location.search);
 let view=angles.find(b=>b.dataset.view===params.get('view'))?.dataset.view||'pair';
+let couple=params.get('couple')==='2'?2:1;
 let pair,following=null,cameraCut=true;
 const firstStop=trip[Number(params.get('stop'))-1]||trip[13];
 let mode=Math.max(0,['day','dusk','night'].indexOf(params.get('time')));
@@ -108,7 +109,29 @@ function project(){
  camera.fov=view==='first'?clamp(60+Math.max(0,1.4-aspect)*17,55,79):58+Math.max(0,1-aspect)*5;
  camera.updateProjectionMatrix();
 }
+let noteTimer;
+function describeCouple(){
+ $('coupleNumber').textContent=couple+'/2';
+ label($('couple'),'換情侶，現時第 '+couple+' 對，切換至第 '+(3-couple)+' 對 (C)');
+}
+function swapCouple(){
+ const next=3-couple;
+ pair.select(next);
+ couple=next;describeCouple();start();
+ // A shared link can select the new couple. Preserve every other parameter.
+ if(location.protocol.startsWith('http')){
+   const url=new URL(location.href);
+   if(couple===2)url.searchParams.set('couple','2');else url.searchParams.delete('couple');
+   try{history.replaceState(history.state,'',url)}catch{/* Some embedded browsers disallow URL changes. */}
+ }
+ clearTimeout(noteTimer);
+ const note=$('coupleNote');
+ note.textContent='已換至第 '+couple+' 對'+(view==='first'?'，撳「正面」睇兩人同行':'');
+ note.hidden=false;
+ noteTimer=setTimeout(()=>{note.hidden=true},view==='first'?3200:1350);
+}
 function switchView(next){
+ $('coupleNote').hidden=true;
  view=next;
  angles.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===view)));
  project();home(true);
@@ -144,6 +167,7 @@ function bind(){
    setMode(i);
    enterSoundscape(i);
  });
+ describeCouple();$('couple').onclick=swapCouple;
  for(const b of angles){
    b.setAttribute('aria-pressed',String(b.dataset.view===view));
    b.onclick=()=>switchView(b.dataset.view);
@@ -187,6 +211,10 @@ function bind(){
  }
  window.addEventListener('keydown',e=>{
     if(dialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.code==='KeyC'){
+      if(!e.repeat)swapCouple();
+      return;
+    }
     if(e.code==='KeyV'){
       if(!e.repeat)switchView(angles[(angles.findIndex(b=>b.dataset.view===view)+1)%angles.length].dataset.view);
       return;
@@ -195,7 +223,7 @@ function bind(){
     if(e.target.closest('#sounds')&&(e.code==='Space'||e.code.startsWith('Arrow')))return;
     if(e.target===range&&e.code.startsWith('Arrow'))return;
     if(e.code==='Space'){
-      if(e.target.closest('button')&&e.target!==play&&e.target.matches(':focus-visible')&&e.target.closest('#stops,#jumps'))return;
+      if(e.target.closest('button')&&e.target!==play&&e.target.matches(':focus-visible')&&e.target.closest('#stops,#jumps,#couple'))return;
       e.preventDefault();if(!e.repeat)togglePlay();return;
     }
     if(!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return;
@@ -285,7 +313,7 @@ async function boot(){
  const models=await survey(scene,skyline,uniforms,(n,total)=>{$('loading').querySelector('small').textContent='載入海旁三維地圖　'+Math.round(n*100/total)+'%'});
  const pools=reflectingPools(scene,models,world,uniforms,renderer,camera);
  const height=groundSampler(models);
- pair=companions(scene,models,uniforms);
+ pair=companions(scene,models,uniforms,couple);
  const crowds=visitors(scene,world,height);
  const cars=roadTraffic(scene,world,uniforms,height);
  function resize(){
@@ -308,7 +336,7 @@ async function boot(){
    if(tick++%8===0){
     const {memory,render}=renderer.info;
     window.__THREE_GAME_DIAGNOSTICS__={renderer:{calls:render.calls,triangles:render.triangles,geometries:memory.geometries,textures:memory.textures,programs:renderer.info.programs.length,dpr:renderer.getPixelRatio()},models:models.length,point:camera.position.toArray(),walk:s,view:[look,pitch],clock:time,mode,
-     profile:lite?'lite':compact?'mobile':'desktop',perspective:view,party:following?.targets.map(a=>({hip:a.root.position.toArray(),thigh:a.legs[0].thigh.rotation.x,knee:a.legs[0].calf.rotation.x}))||[],
+     profile:lite?'lite':compact?'mobile':'desktop',perspective:view,couple,party:following?.targets.map(a=>({hip:a.root.position.toArray(),thigh:a.legs[0].thigh.rotation.x,knee:a.legs[0].calf.rotation.x}))||[],
      cameraDistance:following?.span,stride:following?.activity,heading:following?.heading};
    }
    requestAnimationFrame(frame);

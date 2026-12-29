@@ -86,9 +86,9 @@ export class Sculpt {
  }
 }
 
-export function wardrobe(uniforms){
+export function wardrobe(uniforms,customAtlas=null){
  const {day,night,streetMap,sunMap,sunMatrix,clock}=uniforms;
- const atlas=expressionMap();
+ const atlas=customAtlas||expressionMap();
  return new T.ShaderMaterial({side:T.DoubleSide,
   uniforms:{day,night,clock,streetMap,sunMap,sunMatrix,portraits:{value:atlas}},
   vertexShader:`
@@ -117,6 +117,13 @@ export function wardrobe(uniforms){
     return 1.-smoothstep(.12,1.,dot(p,p));
    }
    vec3 expression(vec2 p,float boy){
+    ${customAtlas?`// Second pair uses two open portraits with closed lids directly below.
+    vec2 faceUV=vec2(clamp((p.x+82.)/164.,.006,.994)+boy,(p.y+72.)/164.)*.5;
+    float phase=mod(clock+.65*boy,3.93+.38*boy);
+    float blink=1.-smoothstep(.021,.095,abs(phase-2.1));
+    vec3 still=texture2D(portraits,faceUV,-.45).rgb;
+    return mix(still,texture2D(portraits,faceUV+vec2(0.,.5),-.45).rgb,blink);
+    `:`
     vec2 sampleAt=p;
     // Keep the upper lid clear of the glasses and soften the smile corners.
     sampleAt.y+=boy*(.63-.062*p.y)*(1.-smoothstep(5.,11.,abs(p.y)));
@@ -173,6 +180,7 @@ export function wardrobe(uniforms){
     float lip=spot(p-vec2(-1.5,mix(63.,55.,boy)),vec2(4.,1.42));
     c+=vec3(.094,.084,.071)*lip*(1.-.84*boy);
     return c;
+    `}
    }
    void main(){
     vec3 N=normalize(norm),V=normalize(cameraPosition-wp),L=normalize(vec3(-66.,130.,58.));
@@ -183,7 +191,7 @@ export function wardrobe(uniforms){
     if(kind==6){
      // Vertex colours encode facial exposure, atlas column and soft edge.
      vec3 face=expression(vec2(a,b),color.g);
-     c=mix(vec3(1.,.85,.749),face,color.b);
+     c=mix(${customAtlas?'mix(vec3(.996,.839,.749),vec3(.941,.737,.604),color.g)':'vec3(1.,.85,.749)'},face,color.b);
      c*=mix(vec3(.44,.141,.068),vec3(1.),color.r);
     }
     if(kind==8){

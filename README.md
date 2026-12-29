@@ -1,10 +1,10 @@
-# 維港漫步 · 尖東海旁與天星碼頭 V4.0
+# 維港漫步 · 尖東海旁與天星碼頭 V4.2
 
 **手機開啟**　[一般模式](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=14&time=dusk)　·　[省記憶體模式](https://sion-rgb.github.io/victoria-harbour-walk/?lite=1&view=front&stop=14&time=dusk)
 
 網上版會按裝置分批載入模型，開始播放時才下載所選配樂。手機採用較小的貼圖和繪圖緩衝區。若頁面曾經意外關閉，可在網址加上 `lite=1`，以較低解像度顯示並停用近距離貼圖升級。開啟期間只在目前分頁暫存載入時間，若上次啟動被中斷，短時間內再次載入會嘗試使用省記憶體模式。
 
-**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V4.0.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
+**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V4.2.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
 
 [天星碼頭雙人同行](https://sion-rgb.github.io/victoria-harbour-walk/?view=pair&stop=14)　·　[正面看兩人漫步星光大道](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=9&time=dusk)　·　[由尖東開始夜遊](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=1)　·　[在九龍香格里拉看車流](https://sion-rgb.github.io/victoria-harbour-walk/?view=first&time=night&stop=4)　·　[星光大道夜景](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=9)
 
@@ -20,9 +20,17 @@ V4.0 沿用地政總署的三維建築和外牆影像，按模型截面加上簷
 
 ## 雙人同行
 
+按左上角「換情侶」或鍵盤 C 可隨時換人。右邊的 1/2 和 2/2 顯示目前選擇。換人會保留位置、步速、視角、時段和配樂。第一身導覽時也可預先選擇，按「正面」或「第三身」就會看見他們。
+
+[第二對在星光大道看黃昏](https://sion-rgb.github.io/victoria-harbour-walk/?couple=2&view=front&stop=9&time=dusk)　·　網址加上 `couple=2` 可直接選用第二對，原有連結預設第一對。網上版切換時會更新網址中的選擇。
+
+V4.2 調整了兩對角色的肩頸、手臂和站姿。第一對女角的針織外套、腰帶與百褶裙會隨身體轉向，男角的手腕配合外套斜袋的位置。第二對的長裙、襯衫、褲腳和鞋履亦重新剪裁。
+
+第二對會牽手漫步。女角留黑色短髮，穿海藍長裙，配金色髮夾和皮袋。男角留栗色頭髮，穿米色外套和海軍條紋上衣，胸前掛着相機。上落樓梯時，兩人的手臂會配合彼此的高度，裙襬亦隨步伐擺動。
+
 預設「第三身」從後方跟隨兩位同行者。「正面」從前方拍攝，能看見兩人步行和互望。「第一身」沿用地標導覽鏡頭。按左上角按鈕或鍵盤 V 切換，路程、配樂和播放狀態會保留。網址也可指定 `view=pair`、`view=front` 或 `view=first`。
 
-兩位角色以 Three.js 建模。女角扶着肩袋，配有花飾、蝴蝶結和格紋裙。男角戴眼鏡，穿連帽外套，停下時會雙手插袋，起步時放開雙手擺臂。兩人有各自的眨眼和轉頭動作。女角的髮尾會隨步伐擺動，停下時兩人的重心和站姿亦會改變。五官、瀏海及部分衣料採用原畫局部製成的材質，側面、後腦及背面按畫風補建。步幅、踏地和衣物擺動為模擬。雙人步線在花槽、長櫈和樓梯附近略作偏移。自由旋轉時仍可能受欄杆、柱子或行人短暫遮擋，按指南針可回正。
+第一對以 Three.js 建模。女角扶着肩袋，配有花飾、蝴蝶結和格紋裙。男角戴眼鏡，穿連帽外套，停下時會雙手插袋，起步時放開雙手擺臂。兩人有各自的眨眼和轉頭動作。女角的髮尾會隨步伐擺動，停下時兩人的重心和站姿亦會改變。五官、瀏海及部分衣料採用原畫局部製成的材質，側面、後腦及背面按畫風補建。步幅、踏地和衣物擺動為模擬。雙人步線在花槽、長櫈和樓梯附近略作偏移。自由旋轉時仍可能受欄杆、柱子或行人短暫遮擋，按指南針可回正。
 
 ## 走到碼頭
 
@@ -67,11 +75,11 @@ npm.cmd ci
 npm.cmd run build
 ```
 
-離線版輸出為 `dist/Victoria-Harbour.html`。這個檔案可單獨複製及改名。已安裝 Chrome 時可執行 `npm.cmd test`，以 Playwright 檢查離線啟動、步行、15 個地點、光線及模擬觸控。`node tools/check-pair.mjs` 檢查雙人步行、視角切換、各站落腳位置和手機操作。`node tools/check-audio.mjs` 會核對三首配樂的檔案雜湊、循環長度、切換與靜音，以及音樂和海浪聲的實際輸出。`node tools/check-horizon.mjs` 會檢查尖東日景、黃昏及星光大道夜景有否出現大片空白或水平拉線。`node tools/check-night.mjs` 以固定鏡頭檢查夜景連結、陸上車流和行人有否移動。另可用 `node check-route.mjs` 檢查手工補建的欄杆等物件有否與步線相交。
+離線版輸出為 `dist/Victoria-Harbour.html`。這個檔案可單獨複製及改名。已安裝 Chrome 時可執行 `npm.cmd test`，以 Playwright 檢查離線啟動、步行、15 個地點、光線及模擬觸控。`node tools/check-pair.mjs` 檢查雙人步行、視角切換、各站落腳位置和手機操作。啟動本機網頁後，`node tools/check-couples.mjs <網址>` 檢查兩對角色的切換、直達連結和繪圖資源，加入 `--webkit` 可模擬手機觸控。`node tools/check-audio.mjs` 會核對三首配樂的檔案雜湊、循環長度、切換與靜音，以及音樂和海浪聲的實際輸出。`node tools/check-horizon.mjs` 會檢查尖東日景、黃昏及星光大道夜景有否出現大片空白或水平拉線。`node tools/check-night.mjs` 以固定鏡頭檢查夜景連結、陸上車流和行人有否移動。另可用 `node check-route.mjs` 檢查手工補建的欄杆等物件有否與步線相交。
 
 ### 海旁模型
 
-`tools/bob/` 內六個 Bob 1.3.3 檔案定義 83 件可重用組件。`tools/bob-frontages.mjs` 從 12 組建築資料取出不同樓層的臨海輪廓。修改後執行 `node tools/pack-harbour.mjs` 檢查各組件的密合度並重建 `src/harbour.bin`，再建置網頁。已編譯的模型隨專案附上，瀏覽器毋須安裝 Bob。池邊位置在 `src/basins.js`，`node check-route.mjs` 亦會核對兩條步線和水池中間的通道。
+`tools/bob/` 內七個 Bob 1.3.3 檔案定義 97 件可重用組件。`tools/bob-frontages.mjs` 從 12 組建築資料取出不同樓層的臨海輪廓。修改後執行 `node tools/pack-harbour.mjs` 檢查各組件的密合度並重建 `src/harbour.bin`，再建置網頁。已編譯的模型隨專案附上，瀏覽器毋須安裝 Bob。池邊位置在 `src/basins.js`，`node check-route.mjs` 亦會核對兩條步線和水池中間的通道。
 
 ### 男角頭模
 
@@ -83,7 +91,7 @@ npm.cmd run build
 
 - `tools/mobile-assets.mjs` 預先縮小材質，並從大型街道圖層剔除步道顯示範圍外的遠處設施。189 組地圖模型以二進位檔案分批讀取。`src/assets.js` 負責裝置設定及重試。
 - `src/route.js` 定義步線和鏡頭，座標依香港 1980 方格網，東距減 835000，北距減 817000，高程採主水平基準，以米為單位。
-- `src/companions.js` 和 `src/walk-surface.js` 控制同行、膝關節、落腳和跟拍。`src/sculpt.js`、`src/portrait.js`、`src/outfits.js` 和 `src/expressions.js` 提供角色網格和表情。`src/features.webp` 是按人物設定重新繪製的面部材質，建置時會嵌入網頁。
+- `src/companions.js` 和 `src/walk-surface.js` 控制同行、膝關節、落腳和跟拍。`src/sculpt.js`、`src/portrait.js`、`src/outfits.js` 和 `src/expressions.js` 提供角色網格和表情。第二對的造型、裙襬和牽手動作在 `src/sea-faces.js` 及 `src/coast-outfits.js`，相機、手袋及飾物在 `tools/bob/coast.pipe`。`src/features.webp` 是按人物設定重新繪製的面部材質，建置時會嵌入網頁。
 - `src/survey.js` 讀取 `src/land` 內的 189 個模型包，建立幾何、材質及分區顯示，接近地標時另行解碼較精細的外牆圖像。
 - `src/quayside.js`、`src/avenue.js` 和 `src/boats.js` 提供沿路細節、碼頭指示、巴士及船隻。`src/atmosphere.js`、`src/sun.js` 及 `src/shading.js` 處理光影和倒影。
 - `src/lamps.js` 和 `src/windows.js` 處理街燈的照明範圍和不同建築的夜間燈光。`src/visitors.js` 和 `src/traffic.js` 讓行人與車輛沿各自的路線移動，並透過 `src/ground.js` 讀取地形高度。
