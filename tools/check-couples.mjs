@@ -39,6 +39,8 @@ try{
  };
  base.search='?v=36503ad&view=front&stop=9&time=dusk';
  const first=await open(1);
+ const track=()=>page.locator('#trackName').textContent();
+ const duskTrack=await track();
  assert.equal(first.profile,phone?'mobile':'desktop');
  assert.equal(first.mode,1);
  assert.equal(await page.locator('#name').textContent(),'星光大道');
@@ -49,6 +51,52 @@ try{
  assert.ok(second.point.every((x,i)=>Math.abs(x-first.point[i])<1e-6),'camera moved');
  assert.notDeepEqual(second.party,first.party);
  console.log(first.profile,'PASS old link, same stopped camera and location, distinct characters');
+ // The two hand choices are independent. Waiting for the final pose also
+ // catches regressions in the release/reach animation on slower devices.
+ const action=async (id,key)=>phone?tap('#'+id):page.keyboard.press(key);
+ const settled=async (grip,hug,fireworks)=>{
+   await page.waitForFunction(([grip,hug,fireworks])=>{
+     const d=window.__THREE_GAME_DIAGNOSTICS__;
+     return d.grip===grip&&d.hug===hug&&d.fireworks===fireworks;
+   },[grip,hug,fireworks]);
+   const d=await state();
+   for(const [id,active] of [['hands',!!grip],['hug',!!hug],['fireworks',fireworks]]){
+     assert.equal(await page.locator('#'+id).getAttribute('aria-pressed'),String(active),id);
+   }
+   const q=new URL(page.url()).searchParams;
+   assert.equal(q.get('hands'),d.holding?null:'0');
+   assert.equal(q.get('fireworks'),fireworks?'1':null);
+   assert.equal(q.get('hug'),hug?'1':null);
+   return d;
+ };
+ assert.equal(first.grip,1);assert.equal(second.grip,1);
+ await swap(1);await action('hands','h');await settled(0,0,false);
+ await swap(2);await settled(1,0,false);
+ await tap('#hands');await settled(0,0,false);
+ await swap(1);await settled(0,0,false);
+ await tap('#hands');await settled(1,0,false);
+ await action('hug','b');
+ const close=await settled(0,1,false);
+ assert.equal(close.walk,first.walk);
+ const distance=([a,b])=>Math.hypot(a.hip[0]-b.hip[0],a.hip[2]-b.hip[2]);
+ assert.ok(Math.abs(distance(close.party)-.21)<.01&&distance(first.party)>.6);
+ await action('fireworks','f');
+ const show=await settled(0,1,true);
+ assert.equal(show.mode,2);assert.notEqual(show.walk,first.walk);
+ const nightTrack=await track();
+ assert.notEqual(nightTrack,duskTrack);
+ assert.equal(await page.locator('#music').getAttribute('aria-pressed'),'false');
+ assert.ok(await page.locator('#mixer').isHidden());
+ await swap(2);
+ const other=await settled(0,1,true);
+ assert.ok(Math.abs(distance(other.party)-.21)<.01&&!other.holding);
+ await tap('#hug');await settled(0,0,true);
+ await tap('#hands');await settled(1,0,true);
+ await tap('#fireworks');
+ const back=await settled(1,0,false);
+ assert.equal(back.mode,first.mode);assert.equal(back.walk,first.walk);
+ assert.deepEqual(back.view,first.view);assert.equal(await track(),duskTrack);
+ console.log('PASS free hands, grip, independent choices, both embraces, show and return');
  const series=[];
  for(let i=0;i<4;i++){
    await swap(1,'front',!phone);
@@ -77,17 +125,43 @@ try{
  assert.deepEqual(await sound(),music);
  if(music.available)assert.ok(music.pressed==='true'&&!music.error);
  else assert.ok(music.pressed==='false'&&music.error);
+ await tap('#hug');
+ const pause=await settled(0,1,false);
+ await tap('#fireworks');await settled(0,1,true);
+ await tap('#fireworks');
+ assert.equal((await settled(0,1,false)).walk,pause.walk);
+ await tap('#hug');
+ await page.waitForFunction(s=>window.__THREE_GAME_DIAGNOSTICS__.walk>s+.25,pause.walk);
+ assert.equal((await state()).hug,0);
  await tap('#go');
+ console.log('PASS automatic pause and resume after releasing both actions');
  console.log('PASS swap while hidden and walking, night,',music.available?'music on':'no AudioContext, non-blocking fallback');
  const direct=await open(2);
  assert.equal(direct.walk,first.walk);
  assert.equal(direct.mode,1);
- for(const [width,height] of [[320,568],[844,390]]){
+ for(const [width,height] of [[320,568],[568,320],[844,390]]){
    await page.setViewportSize({width,height});
    const box=await page.locator('#couple').boundingBox();
    assert.ok(box.x>0&&box.x+box.width<=width,'button fits '+width);
+   const clear=await page.evaluate(()=>{
+     const r=document.querySelector('#moments').getBoundingClientRect();
+     return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&
+       ['#views','#location','#go','#forward'].every(id=>{
+         const b=document.querySelector(id).getBoundingClientRect();
+         return r.right<=b.left||r.left>=b.right||r.bottom<=b.top||r.top>=b.bottom;
+       });
+   });
+   assert.ok(clear,'controls overlap at '+width);
    await swap(1);await swap(2);
  }
+ base.search='?v=43&view=front&stop=14&time=day&hands=0&hug=1&fireworks=1';
+ await open(2);
+ assert.equal((await settled(0,1,true)).mode,2);
+ assert.equal(await track(),nightTrack);
+ await tap('#fireworks');await tap('#hug');
+ const pier=await settled(0,0,false);
+ assert.equal(pier.mode,0);
+ assert.equal(await page.locator('#name').textContent(),'天星碼頭');
  assert.deepEqual(errors,[]);
  console.log('PASS direct second link, small portrait and landscape, no page errors');
 }finally{await browser.close()}

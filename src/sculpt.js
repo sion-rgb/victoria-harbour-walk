@@ -90,7 +90,7 @@ export function wardrobe(uniforms,customAtlas=null){
  const {day,night,streetMap,sunMap,sunMatrix,clock}=uniforms;
  const atlas=customAtlas||expressionMap();
  return new T.ShaderMaterial({side:T.DoubleSide,
-  uniforms:{day,night,clock,streetMap,sunMap,sunMatrix,portraits:{value:atlas}},
+  uniforms:{day,night,clock,embrace:{value:0},shellLight:uniforms.shellLight||{value:v()},streetMap,sunMap,sunMatrix,portraits:{value:atlas}},
   vertexShader:`
    attribute vec3 tone,detail;
    varying vec3 color,norm,wp,pattern;
@@ -101,7 +101,8 @@ export function wardrobe(uniforms,customAtlas=null){
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
   fragmentShader:`
-   uniform float day,night,clock;
+   uniform float day,night,clock,embrace;
+   uniform vec3 shellLight;
    uniform mat4 sunMatrix;
    uniform sampler2D sunMap,portraits;
    varying vec3 color,norm,wp,pattern;
@@ -120,7 +121,7 @@ export function wardrobe(uniforms,customAtlas=null){
     ${customAtlas?`// Second pair uses two open portraits with closed lids directly below.
     vec2 faceUV=vec2(clamp((p.x+82.)/164.,.006,.994)+boy,(p.y+72.)/164.)*.5;
     float phase=mod(clock+.65*boy,3.93+.38*boy);
-    float blink=1.-smoothstep(.021,.095,abs(phase-2.1));
+    float blink=max(embrace,1.-smoothstep(.021,.095,abs(phase-2.1)));
     vec3 still=texture2D(portraits,faceUV,-.45).rgb;
     return mix(still,texture2D(portraits,faceUV+vec2(0.,.5),-.45).rgb,blink);
     `:`
@@ -136,7 +137,7 @@ export function wardrobe(uniforms,customAtlas=null){
     sampleAt.x-=boy*irisShift*spot(eye,vec2(14.,9.));
     vec2 uv=(vec2(96.+192.*boy,320.)+1.36*sampleAt)/vec2(768.,640.);
     float phase=mod(clock+.94*boy,3.89+.83*boy);
-    float blink=1.-smoothstep(.027,.112,abs(phase-2.47));
+    float blink=max(embrace,1.-smoothstep(.027,.112,abs(phase-2.47)));
     float scale=clamp(fwidth(p.y),.6,4.3);
     vec3 c=texture2D(portraits,uv,-.56).rgb;
     if(boy>.5 && p.x>0. && p.y<41.){
@@ -257,6 +258,7 @@ export function wardrobe(uniforms,customAtlas=null){
     if(kind==5||kind==9)outColor+=vec3(.047,.042,.038)*rim;
     if(kind==7)outColor+=vec3(.065,.066,.086)*pow(spec,6.);
     outColor+=rim*mix(vec3(.17,.134,.112),vec3(.137,.174,.283),night)*(.55+.41*N.y)*(kind==8?.45:kind==6?.08:1.);
+    outColor+=shellLight*(.29+.74*rim+.29*max(0.,N.y));
     outColor-=max(vec3(0.),outColor-.895)*.42;
     gl_FragColor=vec4(outColor,1.);
    }`

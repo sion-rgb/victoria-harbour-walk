@@ -1,7 +1,8 @@
+import {walkingHand} from './hands.js';
 import * as T from 'three';
 import {place} from './bob.js';
 import {Sculpt,v,tau,sin,cos,tint,SKIN,METAL,KNIT,NYLON} from './sculpt.js';
-import {HIP,ANKLE,UPPER,LOWER,bindHip} from './outfits.js';
+import {HIP,ANKLE,UPPER,LOWER,bindHip,clothContact} from './outfits.js';
 
 const {clamp,smoothstep}=T.MathUtils;
 const sides=[-1,1],skin=0xffd3b8,ivory=0xfff4dc,linen=0xf3ddbc,navy=0x24344c,blue=0x147586;
@@ -33,9 +34,11 @@ function dress(m){
  m.loft([[1.007,.123,.107],[1.02,.121,.104],[1.055,.11,.098]],0x164f64,0,36,.83);
  m.block(.003,1.034,.103,.045,.032,.008,gold,METAL);
  m.block(.003,1.034,.108,.034,.021,.004,blue);
+ const strapStart=m.p.length;
  m.line([[-.12,.966,.134],[-.091,1.043,.082],[-.043,1.141,.131],[.015,1.199,.147],
   [.075,1.268,.086],[.094,1.304,.003],[.058,1.273,-.073],[-.046,1.121,-.101],
   [-.146,.99,-.042],[-.167,.971,.057],[-.176,.965,.112]],.0115,trim,0,32,8,.42);
+ const bagStart=m.p.length;
  const bag=place(m,-.142,.914,.11,-.41,.91,.94,.94);
  bag('satchel',leather);bag('foldover',0xad613b,0,0,.023,.035);
  bag('clasp',gold,METAL,0,-.006,.048);
@@ -43,6 +46,7 @@ function dress(m){
  // Edge stitching follows the rotated foldover.
  const seam=x=>[-.142+cos(.41)*x-sin(.41)*.043,.909,.11+sin(.41)*x+cos(.41)*.043];
  m.line([seam(-.073),seam(0),seam(.073)],.00105,0xd69a69);
+ return [strapStart,bagStart,bagStart];
 }
 
 function photographer(m){
@@ -82,9 +86,13 @@ function photographer(m){
   }
   m.line([[d*.052,1.336,-.041],[d*.079,1.316,.026],[d*.103,1.273,.099],[d*.05,1.227,.134]],
    [.02,.024,.026,.002],0xffebcc,0,15,9,.34);
+ }
+ const strapStart=m.p.length;
+ for(const d of sides){
   m.line([[d*.054,1.338,-.026],[d*.07,1.317,.063],[d*.069,1.251,.116],[d*.065,1.154,.139],
    [d*.068,1.114,.166]],.0082,0x463537,0,18,8,.46);
  }
+ const strapEnd=m.p.length;
  m.line([[-.118,1.238,-.094],[-.063,1.228,-.121],[0,1.226,-.126],[.063,1.228,-.121],[.118,1.238,-.094]],.0015,0xc8a478);
  // Stitch the chest pocket onto the side of the curved front.
  const pocket=(u,t)=>v(-.149+.063*u,1.126+.071*t-.012*sin(Math.PI*u)*(1-t),
@@ -92,6 +100,7 @@ function photographer(m){
  m.grid(12,6,false,pocket,0xe6cdaa,KNIT);
  m.line([0,.25,.5,.75,1].map(u=>pocket(u,1).toArray()),.0044,0xfff1d9);
  m.oval(-.116,1.183,.123,.005,.005,.003,0xab8661,METAL);
+ const cameraStart=m.p.length;
  const cam=place(m,0,1.091,.158);
  cam('cameraCase',ink);cam('cameraCap',silver,METAL);cam('viewfinder',silver,METAL);
  cam('dial',ink,METAL,-.047,.044);cam('focus',0x1c1c25,0,.012,0,.024);
@@ -100,6 +109,7 @@ function photographer(m){
  m.block(-.046,1.108,.183,.022,.011,.005,leather);
  m.block(-.053,1.078,.184,.027,.047,.012,0x503534);
  for(let i=0;i<6;i++)m.block(-.053,1.061+.006*i,.19,.024,.001,.002,0xb98663);
+ return [strapStart,strapEnd,cameraStart];
 }
 
 // Drape each horizontal ring around the legs, including the raised knee on
@@ -124,10 +134,10 @@ function skirt(root,mat,body){
   const arc=(bend+Math.sqrt(bend*bend+.012))*.5;
   return -Math.tan(q)*(h-arc)-arc*Math.tan(clamp(q+calf.rotation.x,-1.08,1.08));
  };
- let last;
- return (legs,cycle,moving,jump)=>{
-  if(!moving&&last===0&&!jump)return;
-  last=moving;
+ let last,lastClose;
+ return (legs,cycle,moving,jump,close)=>{
+  if(!moving&&last===0&&lastClose===close&&!jump)return;
+  last=moving;lastClose=close;
   for(let j=0;j<=rows;j++){
    const h=-base[3*j*n+1],mix=smoothstep(h,-.048,.178);
    const a=clamp(depth(legs[0],h),-.46,.47),b=clamp(depth(legs[1],h),-.46,.47);
@@ -142,7 +152,7 @@ function skirt(root,mat,body){
     }
     attr.setXYZ(index,base[k]+sway+weight*waist.x,
       base[k+1]+mix*(.27*arc*arc+.007*sin(2*angle+cycle)*moving)+weight*waist.y,
-      base[k+2]+mix*arc+weight*waist.z);
+      base[k+2]+mix*(arc-.026*close*Math.max(0,cos(angle)))+weight*waist.z);
    }
   }
   attr.needsUpdate=true;geo.computeVertexNormals();
@@ -191,7 +201,7 @@ function leg(root,mat,girl,d){
 }
 
 function arm(body,mat,girl,d){
- const a=new Sculpt(),b=new Sculpt(),hand=new Sculpt(),inside=girl?d>0:d<0;
+ const a=new Sculpt(),b=new Sculpt(),inside=girl?d>0:d<0;
  a.loft([[-.322,.017,.018],[-.297,.036,.039],[-.241,.037,.041],[-.095,.049,.052],[-.01,.046,.057]],skin,SKIN,18);
  if(girl){
   a.loft([[-.175,.048,.05],[-.143,.051,.055],[-.132,.059,.064],[-.091,.068,.071],
@@ -217,61 +227,33 @@ function arm(body,mat,girl,d){
    watch('watchFace',ink,0,.039,0,0,.6,.88,.88);
   }
  }
- hand.oval(0,-.038,0,.023,.049,.034,skin,SKIN);
- hand.line([[-.008*d,-.021,.018],[(inside?.005:-.016)*d,-.043,.033],[(inside?.017:-.021)*d,-.062,.029]],[.012,.011,.004],skin,SKIN);
- for(let i=0;i<4;i++){
-  const z=.022-.014*i+(inside?d*.006:0),end=-.119+.008*Math.abs(i-1.2);
-  hand.line([[0,-.059,z],[(inside?.003:.004)*d,-.084,z],[(inside?.012:-.008)*d,inside?-.1:end,z],
-   [(inside?.019:-.014)*d,inside?-.104:end-.004,z]],[.009,.009,.007,.002],skin,SKIN,7,6);
- }
- const upper=a.attach(body,mat),lower=b.attach(upper,mat),wrist=hand.attach(lower,mat);
+ const upper=a.attach(body,mat),lower=b.attach(upper,mat);
  upper.position.set(d*(girl?.14:.164),girl?.382:.377,0);
  upper.geometry.scale(girl?.89:.949,1,girl?.903:.956);
  lower.geometry.scale(girl?.89:.975,1,girl?.888:.964);
- if(!inside)wrist.geometry.scale(.945,.959,.95);
- lower.position.y=-armLength;wrist.position.y=-forearm;
- return {upper,lower,wrist};
+ lower.position.y=-armLength;
+ return {upper,lower,...walkingHand(lower,mat,d,skin,forearm,girl,inside)};
 }
 
 export function coastalOutfit(root,mat,girl){
  const m=new Sculpt();
  m.loft([[1.274,.057,.053],[1.343,.042,.046],[1.393,.041,.044],[1.46,.05,.053]],skin,SKIN);
- if(girl)dress(m);else photographer(m);
+ const luggage=girl?dress(m):photographer(m);
  const body=m.attach(root,mat,0,HIP);
- return {body,arms:sides.map(d=>arm(body,mat,girl,d)),legs:sides.map(d=>leg(root,mat,girl,d)),drape:girl?skirt(root,mat,body):null};
-}
-
-// Solve the inner arms in world space. Their shoulders can have different
-// heights on stairs. The reachable wrist targets share a single moving grip.
-const down=v(0,-1,0),up=v(0,1,0),forward=v(0,0,1),inv=new T.Quaternion();
-function aim(joint,from,to){
- joint.parent.getWorldQuaternion(inv).invert();
- joint.quaternion.setFromUnitVectors(down,to.clone().sub(from).normalize().applyQuaternion(inv));
-}
-export function linkHands(cast,theta,phase,moving){
- const right=v(cos(theta),0,-sin(theta)),ahead=v(sin(theta),0,cos(theta));
- const hands=cast.map(({arms,girl,size,cycle})=>{
-  const side=girl?1:-1,outer=arms[girl?0:1],inside=arms[girl?1:0];
-  const swing=side*cos(cycle)*moving;
-  outer.upper.rotation.set(.14+.32*swing,-side*.075,-side*(girl?.214:.151));
-  outer.lower.rotation.set(-.32-.12*Math.max(0,-swing),0,side*.071);
-  return {side,size,...inside,start:inside.upper.getWorldPosition(v())};
- });
- const center=hands[0].start.clone().lerp(hands[1].start,.5);
- center.y=Math.max(...hands.map(h=>h.start.y-.456*h.size));
- center.addScaledVector(ahead,.077+.045*sin(phase*tau)*moving);
- for(const {upper,lower,wrist,side,size,start} of hands){
-  const end=center.clone().addScaledVector(right,-side*.03);
-  const delta=end.clone().sub(start),dist=delta.length();
-  const a=size*armLength,b=size*forearm;
-  const along=(a*a-b*b+dist*dist)/(2*dist);
-  delta.normalize();
-  const pole=ahead.clone().negate().addScaledVector(right,-side*.35);
-  pole.addScaledVector(delta,-pole.dot(delta)).normalize();
-  const elbow=start.clone().addScaledVector(delta,along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)));
-  aim(upper,start,elbow);aim(lower,elbow,end);
-  wrist.quaternion.copy(lower.getWorldQuaternion(inv).invert())
-   .multiply(new T.Quaternion().setFromAxisAngle(up,theta))
-   .multiply(new T.Quaternion().setFromAxisAngle(forward,side*.264));
+ // Slide the satchel and camera round to the outside of each hip before contact.
+ let last=0;
+ function accessory(turn){
+  if(last===turn)return;
+  last=turn;
+  const [start,end,item]=luggage,position=body.geometry.attributes.position;
+  for(let k=start;k<m.p.length;k+=3){
+   if(k===end)k=item;
+   const weight=turn*(k<item?(girl?smoothstep(1.2-m.p[k+1],0,.219):smoothstep(1.343-m.p[k+1],0,.227)):1);
+   const a=(girl?-.645:-1.45)*weight,c=cos(a),s=sin(a);
+   const x=m.p[k],z=m.p[k+2]+(girl?.012:.026)*weight;
+   position.setXYZ(k/3,c*x+s*z,m.p[k+1]-HIP-(girl?.012:.149)*weight,c*z-s*x);
+  }
+  position.needsUpdate=true;return true;
  }
+ return {body,accessory,contact:clothContact(body,girl,luggage[0]/3),arms:sides.map(d=>arm(body,mat,girl,d)),legs:sides.map(d=>leg(root,mat,girl,d)),drape:girl?skirt(root,mat,body):null};
 }

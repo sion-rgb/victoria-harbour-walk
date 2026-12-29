@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="theme-color" content="#17223f">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%2317223f%22%2F%3E%3Cpath%20fill%3D%22%23ffdfa2%22%20d%3D%22M15%203q5%206%206%2015H12ZM10%208%205%2018h5Zm12%202%201%208h5ZM3%2020q13%202%2026%200l-4%205H7Z%22%2F%3E%3Cpath%20d%3D%22M6%2028q5-2%2010%200t10%200%22%20fill%3D%22none%22%20stroke%3D%22%23ffdfa2%22%20stroke-width%3D%221.4%22%2F%3E%3C%2Fsvg%3E">
-<title>維港漫步 · 天星碼頭與尖東海旁 V4.2</title>
+<title>維港漫步 · 天星碼頭與尖東海旁 V4.3</title>
 <style>/*style*/</style>
 </head>
 <body>
@@ -73,6 +73,18 @@
  <button id="couple" type="button" aria-keyshortcuts="C">
   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9a9.5 9.5 0 0 1 17-2l1 1m0-5v5h-5M21 15a9.5 9.5 0 0 1-17 2l-1-1m0 5v-5h5"/><path d="M12 16.7c-1-.8-4.7-3.4-4.7-5.6a2.55 2.55 0 0 1 4.7-1.4 2.55 2.55 0 0 1 4.7 1.4c0 2.2-3.7 4.8-4.7 5.6Z" stroke="none" fill="currentColor"/></svg>換情侶<span id="coupleNumber">1/2</span>
  </button>
+</nav>
+<nav id="moments" class="glass" aria-label="同行動作及煙花">
+ <button id="hands" aria-label="拖手同行" aria-pressed="true" aria-keyshortcuts="H">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20.3 3.9 12A5.4 5.4 0 1 1 12 5.2 5.4 5.4 0 1 1 20.1 12Z"/></svg>拖手
+ </button>
+ <button id="hug" aria-label="擁抱" aria-pressed="false" aria-keyshortcuts="B" title="擁抱或鬆開 (B)">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="8" cy="6.5" r="3.1"/><circle cx="16" cy="6.5" r="3.1"/><path d="M3 20v-5.5Q3 11 7 11l8 4m6 5v-5.5q0-3.5-4-3.5l-5 2.4M5.9 15.6l4.4 2.2a4 4 0 0 0 3.4 0l4.4-2.2"/></svg>擁抱
+ </button>
+ <span class="view-divider" aria-hidden="true"></span>
+ <button id="fireworks" aria-label="維港煙花" aria-pressed="false" aria-keyshortcuts="F" title="星光大道煙花夜景或返回原位 (F)">
+  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v4m-3.6 1.5L5.7 5.8m9.8 2.7 2.8-2.7M7 12H3m14 0h4M9 15l-3 3m9-3 3 3m-6-3v6M3.4 3.4v.1M20.6 3.4v.1M3 20v.1M21 20v.1"/><circle cx="12" cy="12" r="1"/></svg>煙花
+ </button>
  <span id="coupleNote" role="status" aria-live="polite" class="glass" hidden></span>
 </nav>
 <main>
@@ -120,6 +132,8 @@
  <div><dt>前後步行</dt><dd class="desktop">W / S　或　↑ / ↓</dd><dd class="mobile">按住上下箭嘴</dd></div>
  <div><dt>切換視角</dt><dd class="desktop">V　或　左上角視角鍵</dd><dd class="mobile">輕觸左上角視角鍵</dd></div>
  <div><dt>換情侶</dt><dd class="desktop">C　或　左上角「換情侶」</dd><dd class="mobile">輕觸「換情侶」</dd></div>
+ <div><dt>拖手／擁抱</dt><dd class="desktop">H 拖手　B 擁抱，再按鬆開</dd><dd class="mobile">輕觸動作，再按鬆開</dd></div>
+ <div><dt>維港煙花</dt><dd class="desktop">F 前往星光大道，再按返回</dd><dd class="mobile">輕觸「煙花」，再按返回原位</dd></div>
  <div><dt>環視四周</dt><dd class="desktop">拖曳畫面　或　← / →</dd><dd class="mobile">滑動畫面</dd></div>
  <div><dt>自動漫步或暫停</dt><dd class="desktop">空白鍵　或　播放鍵</dd><dd class="mobile">輕觸播放鍵</dd></div>
  <div><dt>前往景點</dt><dd>選擇地名或拖動進度條</dd></div>

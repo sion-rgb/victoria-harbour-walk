@@ -1,7 +1,8 @@
 import * as T from 'three';
 import {pairPoint as point} from './route.js';
 import {outfit,HIP,eyeLine,ANKLE,UPPER,LOWER} from './outfits.js';
-import {coastalOutfit,linkHands} from './coast-outfits.js';
+import {handLink,embraceArms} from './hands.js';
+import {coastalOutfit} from './coast-outfits.js';
 import {coastalHead,coastalExpressions} from './sea-faces.js';
 import {portrait} from './portrait.js';
 import {v,wardrobe,PI,tau,sin,cos,abs} from './sculpt.js';
@@ -39,8 +40,15 @@ function plantFoot({thigh,calf,foot},z,drop,pitch){
  thigh.rotation.x=thighPitch;calf.rotation.x=knee;foot.rotation.x=pitch-thighPitch-knee;
 }
 // Keep the bag hand fixed relative to the strap, including on stairs.
-function poseArm({upper,lower,wrist},girl,i,cycle,activity,breath){
+function poseArm({upper,lower,wrist},girl,i,cycle,activity,breath,second,release){
  const d=i?1:-1;
+ wrist.quaternion.identity();
+ if(second){
+  const swing=-d*cos(cycle)*activity;
+  upper.rotation.set(.14+.32*swing,d*.075,d*(girl?.214:.151));
+  lower.rotation.set(-.32-.12*Math.max(0,-swing),0,-d*.071);
+  return;
+ }
  if(girl&&i===0){
   upper.rotation.set(.23,0,-.279);
   lower.rotation.set(-2.319,0,.095);
@@ -50,9 +58,9 @@ function poseArm({upper,lower,wrist},girl,i,cycle,activity,breath){
  const rest=(1-activity)*(girl?-.085:.082*d);
  upper.rotation.set(.132+.335*swing+rest+.012*breath,d*.074,d*((girl?.209:.111)+.044*activity));
  lower.rotation.set(-.334-.156*Math.max(0,-swing)+rest*.52,0,-d*(girl?.061:.12));
- if(wrist){
+ if(!girl){
   // Tuck both hands behind the pocket edges, then release them as the walk begins.
-  const tuck=1-smoothstep(activity,.01,.92);
+  const tuck=(1-smoothstep(activity,.01,.92))*(1-release);
   upper.rotation.x=lerp(upper.rotation.x,i?.518:.554,tuck);
   upper.rotation.z=lerp(upper.rotation.z,d*(i?.204:.159),tuck);
   upper.rotation.y*=1-tuck;
@@ -78,7 +86,7 @@ export function companions(scene,models,uniforms,initial=1){
  const world=walkSurface(scene,models);
  const rig=new T.Group();scene.add(rig);
  // Keep the camera, route sampler, gait and shadows alive across changes.
- let current,cast=[],mat;
+ let current,cast=[],mat,link,hold=1,hug=0,fresh=true;
  function select(which){
   if(current===which)return;
   const second=which===2,next=wardrobe(uniforms,second?coastalExpressions():null);
@@ -91,18 +99,24 @@ export function companions(scene,models,uniforms,initial=1){
    mat.uniforms.portraits.value.dispose();
    mat.dispose();
   }
-  cast=incoming;mat=next;current=which;
+  cast=incoming;mat=next;current=which;link=handLink(cast);fresh=true;
  }
  select(initial);
  const shadows=shadowPool(scene),inverseTorso=new T.Quaternion(),eyeOrigin=v();
  let prev=-100,theta=0,follow=0,activity=0,focusY=0,zoom=0,clearance=10,phase=0;
  function hide(){
-  rig.visible=shadows.mesh.visible=false;prev=-100;activity=0;
+  rig.visible=shadows.mesh.visible=false;prev=-100;activity=0;fresh=true;
  }
- function frame(camera,s,time,dt,offset,elevation,reset){
+ function frame(camera,s,time,dt,offset,elevation,reset,actions={}){
   const p=point(s),d=point(s+1.16).sub(point(s-1.16));
   const step=s-prev,jump=reset||abs(step)>.85;
-  const tangent=Math.atan2(d.x,d.z),stair=smoothstep(abs(d.y),.13,.68);
+  const {holding=true,hugging=false,fireworks=false,reduced=false}=actions;
+  const move=(v,target,duration)=>fresh||reduced?Number(target):clamp(v+(target?1:-1)*dt/duration,0,1);
+  hold=move(hold,holding,.62);hug=move(hug,hugging,1.55);fresh=false;
+  const close=smoothstep(hug,.25,.92),turn=smoothstep(hug,.14,.82);
+  const hand=hold*(1-smoothstep(hug,0,.28));
+  mat.uniforms.embrace.value=smoothstep(hug,.78,.97);
+  const tangent=fireworks?(actions.front?PI/2:-PI/2):Math.atan2(d.x,d.z),stair=smoothstep(abs(d.y),.13,.68);
   const change=(rate)=>jump?1:1-Math.exp(-dt*rate);
   theta+=wrap(tangent-theta)*change(11);
   follow+=wrap(theta-follow)*change(5.9);
@@ -113,6 +127,9 @@ export function companions(scene,models,uniforms,initial=1){
   if(activity<.001)activity=0;
   prev=s;
   const X=cos(theta),Z=sin(theta);
+  // Both partners move along the same axis. Bring the hips together with
+  // the last step so the embrace does not hinge at the waist.
+  const angle=.268,half=.105;
   rig.visible=shadows.mesh.visible=true;
   shadows.mesh.count=0;
   world.prepare(p);
@@ -122,7 +139,9 @@ export function companions(scene,models,uniforms,initial=1){
    const stride=lerp(1.33,.81,stair)*(girl?.974:1.025);
    const gait=phase/(girl?.974:1.025)+(girl?.315:0),cycle=gait*tau;
    const sway=.016*activity*sin(cycle);
-   const lane=side*(.346-.039*stair)+sway,lead=girl?-.058:.039;
+   const lane=side*lerp(.346-.039*stair,half*cos(angle),close)+sway;
+   const lead=lerp(girl?-.058:.039,side*half*sin(angle),close);
+   const facing=theta-(side*PI*.5+angle)*turn,ax=cos(facing),az=sin(facing);
    const x=p.x+lane*X+lead*Z,z=p.z-lane*Z+lead*X;
    const base=world.level(x,z,p.y);
    const ground=abs(base-p.y)>.405?p.y:base;
@@ -132,8 +151,10 @@ export function companions(scene,models,uniforms,initial=1){
    for(let i=0;i<2;i++){
     const leg=legs[i],track=leg.thigh.position.x*size;
     const sample=footstep(T.MathUtils.euclideanModulo(gait+i*.5,1),stride,activity,stair);
-    const advance=sample.advance+(girl?(i?.097:-.043):(i?-.057:.114))*(1-activity);
-    const fx=x+advance*Z+track*X,fz=z+advance*X-track*Z;
+    const advance=sample.advance+lerp(girl?(i?.097:-.043):(i?-.057:.114),i?-.09:-.15,turn)*(1-activity);
+    const lift=sin(PI*clamp((hug-(i?.46:.2))/.4,0,1));
+    sample.lift+=lift*.062;
+    const fx=x+advance*az+track*ax,fz=z+advance*ax-track*az;
     const reference=point(s+advance+lead).y+ground-p.y;
     let y=world.level(fx,fz,reference);
     if(abs(y-reference)>.205)y=reference;
@@ -141,9 +162,9 @@ export function companions(scene,models,uniforms,initial=1){
     pelvis=Math.min(pelvis,ankle+Math.sqrt((reach*size)**2-advance**2)-.003);
     targets.push({ankle,advance,pitch:sample.roll});
     const alpha=1-.65*sample.lift/.22;
-    shadows.add(fx+.036*Z,y,fz+.036*X,theta,.236*alpha,.42*alpha);
+    shadows.add(fx+.036*az,y,fz+.036*ax,facing,.236*alpha,.42*alpha);
    }
-   root.position.set(x,pelvis,z);root.rotation.y=theta;
+   root.position.set(x,pelvis,z);root.rotation.y=facing;
    const breath=sin(time*2.14+side);
    for(let i=0;i<2;i++){
     const target=targets[i];
@@ -155,42 +176,47 @@ export function companions(scene,models,uniforms,initial=1){
     legs[i].foot.rotation.z=-lean-legs[i].calf.rotation.z;
     legs[i].blendHip();
     legs[i].foot.rotation.y=(i?1:-1)*(.055+(girl?(i?.063:.143):(i?.322:.10))*(1-activity));
-    if(current===1)poseArm(arms[i],girl,i,cycle,activity,breath);
+    legs[i].foot.rotation.y+=side*.143*turn;
+    const free=Math.max(smoothstep(hug,0,.21),i===0?smoothstep(hand,0,.38):0);
+    poseArm(arms[i],girl,i,cycle,activity,breath,current===2,free);
    }
    // Rest on one leg and counter-rotate the shoulders. The head is
    // levelled separately so torso movement never tilts the portraits.
-   const rest=(1-activity)*(1-stair);
-   body.rotation.set(.01+.045*activity+.052*stair,
+   const rest=(1-activity)*(1-stair)*(1-turn);
+   body.rotation.set(lerp(.01+.045*activity+.052*stair,girl?-.005:.023,close),
     .077*cos(cycle)*activity-side*.113*rest,
-    (-.017*sin(cycle)+.003*breath)*activity+side*.011*rest);
+    (-.017*sin(cycle)+.003*breath)*activity+side*.011*rest+.041*close);
    // At rest the shoulders turn around the neck, keeping both faces centred.
-   body.position.x=-eyeOrigin.copy(actor.head.position).applyQuaternion(body.quaternion).x*(1-activity);
+   body.position.x=-eyeOrigin.copy(actor.head.position).applyQuaternion(body.quaternion).x*(1-activity)*(1-close);
    body.position.y=.0035*breath;
    actor.breath=breath;
    actor.cycle=cycle;
-   actor.drape?.(legs,cycle,activity,jump);
+   actor.drape?.(legs,cycle,activity,jump,close);
+   const shifted=actor.accessory?.(turn);
+   if(actor.contact(close)||shifted)body.geometry.computeVertexNormals();
    if(pleats){
     // Raise the front hem with the leading leg. Widen its arc so the rear stays clear.
     const lift=clamp(-Math.min(legs[0].thigh.rotation.x,legs[1].thigh.rotation.x)-.36,0,.61);
-    pleats.rotation.set(-.034*activity-.18*lift,.017*sin(cycle)*activity,.012*sin(cycle-.33)*activity);
+    pleats.rotation.set(-.034*activity-.18*lift+.087*close,.017*sin(cycle)*activity,.012*sin(cycle-.33)*activity);
     pleats.scale.z=.79+.026*activity+.139*lift;
    }
    shadows.add(x,ground,z,theta,.78,.82);
   }
-  if(current===2)linkHands(cast,theta,phase,activity);
+  link(theta,phase,activity,hand);
+  if(hug)for(let i=0;i<2;i++)embraceArms(cast[i],cast[1-i],hug,current===2);
   shadows.mesh.instanceMatrix.needsUpdate=true;
   // The orbit follows the path tangent, independent of the first-person landmark framing.
   const narrow=1-smoothstep(camera.aspect,.5,1.19);
   const short=innerHeight<535;
   const yaw=follow+PI+offset;
   const dist=lerp(3.12,3.96,narrow)+(short?.32:0);
-  const h=lerp(.925,.63,narrow)-(short?.115:0);
+  const h=fireworks?lerp(1.39,1.105,narrow):lerp(.925,.63,narrow)-(short?.115:0)+close*.115;
   focusY=lerp(focusY,floor+h,change(14));
   const focus=v(p.x,focusY,p.z);
   const front=smoothstep(-cos(offset),.1,.89);
-  const desired=dist-front*lerp(.376,.46,narrow);
+  const desired=fireworks?lerp(4.06,4.3,narrow):dist-front*lerp(.376,.46,narrow)-.24*close;
   zoom=lerp(zoom,desired,change(8));
-  const tilt=clamp(.212-.078*front+stair*.164+narrow*.056-elevation,.026,.99);
+  const tilt=fireworks?clamp(-.053-elevation,-.52,.8):clamp(.212-.078*front+stair*.164+narrow*.056-elevation,.026,.99);
   const arm=v(sin(yaw)*cos(tilt),sin(tilt),cos(yaw)*cos(tilt));
   const limit=world.clearance(focus,focus.clone().addScaledVector(arm,zoom));
   clearance=Math.min(limit,lerp(clearance,limit,change(5)));
@@ -210,12 +236,13 @@ export function companions(scene,models,uniforms,initial=1){
    const side=girl?-1:1;
    const glance=smoothstep(sin(time*.73+side*.44),.86,1);
    const gaze=facing+activity*(.014*sin(time*.63+side)-side*.16*glance);
-   head.rotation.set(.01*breath-.022*activity+.088*stair,gaze,0,'YXZ');
+   head.rotation.set(.01*breath-.022*activity+.088*stair+close*(girl?-.058:.197),
+    lerp(gaze,-.685,turn),-side*.085*close,'YXZ');
    head.quaternion.premultiply(inverseTorso.copy(body.quaternion).invert());
    if(curls)curls.rotation.set(.065+.04*cos(cycle*2-.9)*activity,-head.rotation.y*.76,
     -.52*head.rotation.z+.054*sin(cycle-.5)*activity+.012*breath);
   }
-  return {angle:yaw,targets:cast,span,activity,heading:theta};
+  return {angle:yaw,targets:cast,span,activity,heading:theta,hand,hug};
  }
  hide();
  return {frame,hide,select};

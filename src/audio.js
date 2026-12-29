@@ -164,11 +164,12 @@ export function harbourAudio(initialMode){
  });
  document.addEventListener('visibilitychange',syncContext);
  $('trackName').textContent=titles[mode];
- return function enter(index){
+ return function enter(index,autoplay=true){
   mode=index;
   $('trackName').textContent=titles[mode];
   updateControls(music);
   if(!chosen){
+   if(!autoplay)return;
    chosen=true;
    set(music,music.volume);
   }else if(music.on){

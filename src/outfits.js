@@ -1,3 +1,4 @@
+import {walkingHand} from './hands.js';
 import {place} from './bob.js';
 import * as T from 'three';
 import {Sculpt,sin,cos,tau,abs,pow,tint,SKIN,METAL,PLAID,KNIT,NYLON,CLOTH} from './sculpt.js';
@@ -103,7 +104,7 @@ function clothes(m,girl){
   [1.13,.145,.111,.012],[1.161,.156,.122,.023],[1.192,.166,.133,.026],
   [1.216,.169,.132,.025],[1.246,.175,.122,.017],[1.28,.155,.107,.009],
   [1.311,.134,.094],[1.331,.113,.085],[1.344,.099,.076]]:
-  [[.783,.17,.13,.009],[.805,.177,.13,.008],[.864,.16,.124],[.917,.15,.116],
+  [[.783,.17,.13,.009],[.805,.177,.13,.008],[.864,.163,.127],[.917,.153,.119],
    [1.004,.144,.107],[1.071,.149,.11],[1.144,.168,.124,.004],
    [1.221,.187,.137,.008],[1.27,.177,.116,.003],[1.313,.144,.089],
    [1.335,.114,.082],[1.348,.099,.076]];
@@ -316,25 +317,29 @@ function arm(parent,mat,girl,d){
  }
  // Cover the two open cross sections when the pocket wrist flexes.
  if(!girl)fore.oval(0,.756,0,.025,.026,.031,skin,SKIN);
- const grip=girl&&d<0,hand=girl?fore:new Sculpt();
- hand.loft([[.696,.007,.023,.005],[.703,.014,.032,.005],[.72,.021,.036,.005],
-  [.741,.024,.033,.003],[.754,.022,.027],[.764,.014,.018],[.767,.002,.002]],(u,t)=>tint(skin,.959+.041*t),SKIN,18,.8);
- hand.line([[-.012*d,.745,.02],[-.022*d,.721,.032],[-.03*d,.709,.04],[-.027*d,.696,.044]],[.014,.012,.008,.004],skin,SKIN);
- for(let j=0;j<4;j++){
-  const z=-.017+.014*j,lift=[.011,.004,0,.004][j],curl=.003*(3-j);
-  const fingers=grip?[[0,.716,z],[.008,.687+lift,z],[.031,.679+lift,z],[.048,.698,z]]:
-   [[0,.716,z],[-.002*d,.691+lift,z],[-(.007+curl)*d,.674+lift,z*1.07],[-(.019+curl)*d,.661+lift,z*1.1]];
-  hand.line(fingers,[.009,.0081,.0072,.005],(u,t)=>tint(skin,1-.055*t),SKIN,9,6);
-  hand.oval(...fingers[3],.0056,.0056,.0056,skin,SKIN,0,7);
- }
- const armScale=girl?1.075:1.145;
- const lower=fore.attach(upper,mat,0,.996,0);lower.position.y=(.996-y)*armScale;
- const wrist=hand===fore?null:hand.attach(lower,mat,0,.758,0);
- if(wrist)wrist.position.y=(.758-.996)*armScale;
- const width=girl?.708:.747;
+ const armScale=girl?1.075:1.145,width=girl?.708:.747;
  upper.geometry.scale(width,armScale,girl?.752:.782);
+ const inner=girl?d>0:d<0;
+ const grip=girl&&d<0,hand=new Sculpt();
+ if(!inner){
+  hand.loft([[.696,.007,.023,.005],[.703,.014,.032,.005],[.72,.021,.036,.005],
+   [.741,.024,.033,.003],[.754,.022,.027],[.764,.014,.018],[.767,.002,.002]],(u,t)=>tint(skin,.959+.041*t),SKIN,18,.8);
+  hand.line([[-.012*d,.745,.02],[-.022*d,.721,.032],[-.03*d,.709,.04],[-.027*d,.696,.044]],[.014,.012,.008,.004],skin,SKIN);
+  for(let j=0;j<4;j++){
+   const z=-.017+.014*j,lift=[.011,.004,0,.004][j],curl=.003*(3-j);
+   const fingers=grip?[[0,.716,z],[.008,.687+lift,z],[.031,.679+lift,z],[.048,.698,z]]:
+    [[0,.716,z],[-.002*d,.691+lift,z],[-(.007+curl)*d,.674+lift,z*1.07],[-(.019+curl)*d,.661+lift,z*1.1]];
+   hand.line(fingers,[.009,.0081,.0072,.005],(u,t)=>tint(skin,1-.055*t),SKIN,9,6);
+   hand.oval(...fingers[3],.0056,.0056,.0056,skin,SKIN,0,7);
+  }
+ }
+ const lower=fore.attach(upper,mat,0,.996,0);lower.position.y=(.996-y)*armScale;
  lower.geometry.scale(width,armScale,girl?.765:.833);
- if(wrist)wrist.geometry.scale(.94,1.13,.96);
+ if(inner)return {upper,lower,...walkingHand(lower,mat,d,skin,(.996-.758)*armScale,girl,inner)};
+ const wrist=hand.attach(lower,mat,0,.758,0);
+ wrist.position.y=(.758-.996)*armScale;
+ if(grip)wrist.geometry.scale(width,armScale,.765);
+ else wrist.geometry.scale(.94,1.13,.96);
  return {upper,lower,wrist};
 }
 function trainer(parent,mat,girl){
@@ -436,6 +441,31 @@ function leg(parent,mat,girl,d){
  const calf=shin.attach(thigh,mat,0,KNEE,0);calf.position.y=KNEE-HIP;
  return {thigh,calf,foot:trainer(calf,mat,girl)};
 }
+// Ease the front panels against each other only for the last part of a hug.
+// Keep small folds and overlapping trim in order, and leave sleeves, the
+// satchel, and camera free to move independently.
+export function clothContact(body,girl,count=body.geometry.attributes.position.count){
+ const pos=body.geometry.attributes.position,indices=[],rest=[],delta=[];
+ const {smoothstep,clamp}=T.MathUtils;
+ for(let i=0;i<count;i++){
+  const x=abs(pos.getX(i)),y=pos.getY(i),z=pos.getZ(i);
+  if(z<.036||x>.119||y<-.067||y>.41)continue;
+  const mid=smoothstep(z,.036,.082)*(1-smoothstep(x,.028,.119));
+  const weight=mid*smoothstep(y,-.067,.022)*(1-smoothstep(y,.305,.41));
+  const seam=(girl?.112:.105)-.007*smoothstep(y,.174,.285);
+  indices.push(i);rest.push(z);delta.push(weight*clamp(.84*(seam-z),-.032,.018));
+ }
+ let last=0;
+ return close=>{
+  const pressure=smoothstep(close,.72,1);
+  if(last===pressure)return;
+  last=pressure;
+  for(let i=0;i<indices.length;i++)pos.setZ(indices[i],rest[i]+pressure*delta[i]);
+  pos.needsUpdate=true;
+  return true;
+ };
+}
+
 export function outfit(root,mat,girl){
  const m=new Sculpt();clothes(m,girl);
  const body=m.attach(root,mat,0,HIP,0);
@@ -463,5 +493,5 @@ export function outfit(root,mat,girl){
  }
  const arms=sides.map(d=>arm(body,mat,girl,d));
  for(const {upper} of arms)upper.position.x*=sx;
- return {body,pleats,arms,legs};
+ return {body,pleats,arms,legs,contact:clothContact(body,girl)};
 }
