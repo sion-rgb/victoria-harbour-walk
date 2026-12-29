@@ -1,3 +1,4 @@
+import {landmarks,tr} from './language.js';
 import * as T from 'three';
 import {survey,cull,clipSurvey} from './survey.js';
 import {point,trip,length,framingAt} from './route.js';
@@ -73,28 +74,30 @@ function toggleStops(val){
 function playState(state){
  auto=state&&s<length;
  const end=s>=length;
- const name=end?'重新漫步':auto?'暫停漫步':'自動漫步';
+ const name=end?tr('重新漫步','Restart'):auto?tr('暫停漫步','Pause'):tr('自動漫步','Auto walk');
  if($('verb').textContent!==name){
   $('verb').textContent=name;
   icon(play,end?'replay':auto?'pause':'play');play.setAttribute('aria-label',name);
  }
 }
+const stopName=i=>tr(trip[i][0],landmarks[i]);
 function updateRoute(){
  const local=trip.reduce((best,pt,i)=>Math.abs(pt[2]-s)<Math.abs(trip[best][2]-s)?i:best,0);
  if(chap!==local){
    for(const button of document.querySelectorAll('[data-place]'))button.setAttribute('aria-current',String(+button.dataset.place===local));
-   chap=local;$('name').textContent=trip[chap][0];$('district').textContent=trip[chap][1];
+   chap=local;$('name').textContent=stopName(chap);
+   $('district').textContent=tr(trip[chap][1],'STOP '+String(chap+1).padStart(2,'0')+' / 15');
    $('mapLink').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(chap===0?'香港尖東海旁 尖沙咀四號碼頭':'香港 尖沙咀 '+trip[chap===14?13:chap][0]);
    let sv=views[chap];
    if(sv)$('mapLink').href='https://www.google.com/maps/@?api=1&map_action=pano&pano='+sv[0]+'&heading='+sv[1]+'&pitch='+sv[2]+'&fov=75';
    $('street').href=$('mapLink').href;
-   label($('street'),(sv?'在 Google 街景對照':'在 Google 地圖查看')+trip[chap][0]);
-   $('streetText').textContent=sv?'對照街景':'查看地圖';
-   $('mapLink').textContent='在 Google 地圖查看'+trip[chap][0];
+   label($('street'),(sv?tr('在 Google 街景對照','Street View · '):tr('在 Google 地圖查看','Google Maps · '))+stopName(chap));
+   $('streetText').textContent=sv?tr('對照街景','Street View'):tr('查看地圖','Map');
+   $('mapLink').textContent=tr('在 Google 地圖查看','Google Maps · ')+stopName(chap);
    Array.from(stops.children).forEach((e,j)=>e.setAttribute('aria-current',String(j===chap)));
  }
  $('rail').style.setProperty('--pct',(s/length*100)+'%');
- range.value=s;range.setAttribute('aria-valuetext',Math.round(metres(s))+' 米');
+ range.value=s;range.setAttribute('aria-valuetext',Math.round(metres(s))+tr(' 米',' metres'));
  $('metres').textContent=Math.round(metres(s));
  if(s>=length||prev>=length)playState(auto);
  prev=s;
@@ -123,15 +126,15 @@ function project(){
 let noteTimer;
 function describeCouple(){
  $('coupleNumber').textContent=couple+'/2';
- label($('couple'),'換情侶，現時第 '+couple+' 對，切換至第 '+(3-couple)+' 對 (C)');
+ label($('couple'),tr('換情侶，現時第 '+couple+' 對，切換至第 '+(3-couple)+' 對 (C)','Couple '+couple+', switch to couple '+(3-couple)+' (C)'));
 }
 function describeActions(){
  const held=hold[couple]&&!hugging;
  $('hands').setAttribute('aria-pressed',String(held));
- $('hands').title=held?'放手，並肩漫步 (H)':'拖手同行 (H)';
+ $('hands').title=held?tr('放手，並肩漫步 (H)','Let go of hands (H)'):tr('拖手同行 (H)','Hold hands (H)');
  $('hug').setAttribute('aria-pressed',String(hugging));
  $('kiss').setAttribute('aria-pressed',String(kissing));
- $('kiss').title=kissing?'回到擁抱 (K)':'擁抱接吻 (K)';
+ $('kiss').title=kissing?tr('回到擁抱 (K)','Return to a hug (K)'):tr('擁抱接吻 (K)','Kiss while hugging (K)');
  $('fireworks').setAttribute('aria-pressed',String(fireworks));
 }
 function showNote(message){
@@ -154,7 +157,7 @@ function swapCouple(){
  const next=3-couple;
  pair.select(next);couple=next;
  describeCouple();syncActions();
- showNote('已換至第 '+couple+' 對'+(view==='first'?'，撳「正面」睇兩人同行':''));
+ showNote(tr('已換至第 '+couple+' 對','Couple '+couple)+(view==='first'?tr('，撳「正面」睇兩人同行',' · Select Front to see them'):''));
 }
 function setMode(index){
  mode=index;
@@ -176,7 +179,7 @@ function toggleHands(){
  if(hugging){hold[couple]=true;setHug(false);return}
  hold[couple]=!hold[couple];
  syncActions();
- if(view==='first')showNote((hold[couple]?'已拖手':'已放手')+'，撳「正面」睇兩人同行');
+ if(view==='first')showNote((hold[couple]?tr('已拖手','Holding hands'):tr('已放手','Hands free'))+tr('，撳「正面」睇兩人同行',' · Select Front to see them'));
 }
 function toggleFireworks(){
  if(!fireworks){
@@ -215,7 +218,7 @@ function bind(){
  for(let i=0;i<trip.length;i++){
    const dot=document.createElement('i');dot.style.left=(100*trip[i][2]/length)+'%';$('track').append(dot);
    let b=document.createElement('button');
-   b.innerHTML='<small>'+String(i+1).padStart(2,'0')+'</small>'+trip[i][0]+'<span>'+Math.round(metres(trip[i][2]))+' m</span>';
+   b.innerHTML='<small>'+String(i+1).padStart(2,'0')+'</small>'+stopName(i)+'<span>'+Math.round(metres(trip[i][2]))+' m</span>';
    b.onclick=()=>{goTo(trip[i][2],true);toggleStops(false);spot.focus({preventScroll:true})};
    stops.append(b);
  }
@@ -247,10 +250,16 @@ function bind(){
  $('helpButton').onclick=()=>{stopMotion();dialog.showModal()};
  dialog.addEventListener('click',e=>{if(e.target===dialog){let rect=dialog.getBoundingClientRect();
   if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dialog.close()}});
+ document.addEventListener('walklanguage',()=>{
+   Array.from(stops.children).forEach((el,i)=>el.childNodes[1].data=stopName(i));
+   chap=-1;updateRoute();playState(auto);describeCouple();describeActions();
+   $('coupleNote').hidden=true;
+   if(document.fullscreenElement)label($('full'),tr('退出全螢幕','Exit full screen'));
+ });
  const full=$('full');
  if(!document.fullscreenEnabled)full.hidden=true;
  full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{full.hidden=true}};
- document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;icon(full,f?'collapse':'expand');label(full,f?'退出全螢幕':'全螢幕')});
+ document.addEventListener('fullscreenchange',()=>{const f=!!document.fullscreenElement;icon(full,f?'collapse':'expand');label(full,f?tr('退出全螢幕','Exit full screen'):tr('全螢幕','Full screen'))});
  canvas.addEventListener('pointerdown',e=>{
    if(e.button!==0||drag)return;
    drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);
@@ -357,7 +366,7 @@ function loadError(message){
  overlay.hidden=false;overlay.classList.add('failed');overlay.style.opacity='1';
  overlay.querySelector('small').textContent=message;
  const retry=$('retry');retry.hidden=false;
- retry.textContent=lite?'重新載入':'用省記憶體模式重試';
+ retry.textContent=lite?tr('重新載入','Reload'):tr('用省記憶體模式重試','Retry in low-memory mode');
  retry.onclick=()=>{
    const url=new URL(location.href);
    url.searchParams.set('lite','1');location.replace(url.href);
@@ -366,13 +375,13 @@ function loadError(message){
 async function boot(){
  markBoot(true);
  window.addEventListener('pagehide',()=>markBoot(false));
- canvas.addEventListener('webglcontextlost',()=>loadError('3D 畫面已中斷，請重新載入。'));
- if(lite)$('loading').querySelector('small').textContent='正在準備省記憶體模式';
+ canvas.addEventListener('webglcontextlost',()=>loadError(tr('3D 畫面已中斷，請重新載入。','3D rendering stopped. Please reload.')));
+ if(lite)$('loading').querySelector('small').textContent=tr('正在準備省記憶體模式','Preparing low-memory mode');
  let renderer;
  try{
    renderer=new T.WebGLRenderer({canvas,antialias:!lite,alpha:false,powerPreference:compact?'default':'high-performance'});
  }catch{
-   loadError('未能啟動 WebGL 2，請用支援 3D 加速的瀏覽器開啟。');return;
+   loadError(tr('未能啟動 WebGL 2，請用支援 3D 加速的瀏覽器開啟。','WebGL 2 is unavailable. Please enable 3D acceleration in your browser.'));return;
  }
  renderer.info.autoReset=false;
  await Promise.all([panoramas(uniforms),surfaces(uniforms),prepareFeatures()]);
@@ -385,7 +394,7 @@ async function boot(){
  const fixtures=promenadeLights(scene,world,uniforms);
  const details=avenue(scene,world,uniforms);
  const ships=traffic(skyline,world,uniforms,water);
- const models=await survey(scene,skyline,uniforms,(n,total)=>{$('loading').querySelector('small').textContent='載入海旁三維地圖　'+Math.round(n*100/total)+'%'});
+ const models=await survey(scene,skyline,uniforms,(n,total)=>{$('loading').querySelector('small').textContent=tr('載入海旁三維地圖　','Loading the waterfront · ')+Math.round(n*100/total)+'%'});
  const inset=shelteredView(skyline,models,$('harbourCam'));
  const pools=reflectingPools(scene,models,world,uniforms,renderer,camera);
  const height=groundSampler(models);
@@ -434,5 +443,5 @@ async function boot(){
 }
 boot().catch(err=>{
  console.error(err);
- loadError('未能載入海濱場景，請檢查網絡連線後重試。');
+ loadError(tr('未能載入海濱場景，請檢查網絡連線後重試。','Could not load the waterfront. Check your connection and try again.'));
 });

@@ -1,10 +1,16 @@
-# 維港漫步 · 尖東海旁與天星碼頭 V4.4
+# 維港漫步 · 尖東海旁與天星碼頭 V4.5
+
+[English version](https://sion-rgb.github.io/victoria-harbour-walk/?lang=en) · [繁體中文版](https://sion-rgb.github.io/victoria-harbour-walk/)
+
+Use **EN** or **中** in the top bar to switch languages without restarting the walk. Choose any of the 15 stops at the bottom left. Hold W or S to walk and drag to look around. Tap the question mark for the full guide.
+
+按右上角「EN」或「中」即可切換語言，位置、動作、時段和配樂維持不變。分享英文版時，網址加入 `lang=en`。舊連結預設繁體中文。
 
 **手機開啟**　[一般模式](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=14&time=dusk)　·　[省記憶體模式](https://sion-rgb.github.io/victoria-harbour-walk/?lite=1&view=front&stop=14&time=dusk)
 
 網上版會按裝置分批載入模型，開始播放時才下載所選配樂。手機採用較小的貼圖和繪圖緩衝區。若頁面曾經意外關閉，可在網址加上 `lite=1`，以較低解像度顯示並停用近距離貼圖升級。開啟期間只在目前分頁暫存載入時間，若上次啟動被中斷，短時間內再次載入會嘗試使用省記憶體模式。
 
-**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V4.4.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
+**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V4.5.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
 
 [天星碼頭雙人同行](https://sion-rgb.github.io/victoria-harbour-walk/?view=pair&stop=14)　·　[正面看兩人漫步星光大道](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=9&time=dusk)　·　[由尖東開始夜遊](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=1)　·　[在九龍香格里拉看車流](https://sion-rgb.github.io/victoria-harbour-walk/?view=first&time=night&stop=4)　·　[星光大道夜景](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=9)
 

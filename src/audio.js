@@ -1,3 +1,4 @@
+import {tr} from './language.js';
 import {binary,land} from './assets.js';
 import day from './music/day.mp3';
 import dusk from './music/dusk.mp3';
@@ -44,17 +45,19 @@ export function harbourAudio(initialMode){
  const music={id:'music',label:'配樂',volume:50,on:false};
  const waves={id:'sound',label:'海浪聲',volume:55,on:false};
  let mode=initialMode,chosen=false,ac,decoding=false,active,retiring,idleTimer;
+ const title=()=>tr(titles[mode],['Day · Sea Breeze','Dusk · Ferry Afterglow','Night · Neon Reflections'][mode]);
+ const soundName=channel=>tr(channel.label,channel===music?'music':'waves');
  function show(open){
   mixer.hidden=!open;
   mix.setAttribute('aria-expanded',String(open));
  }
  function updateControls(channel){
-  const {id,label,on,volume}=channel,button=$(id),slider=$(id+'-volume');
+  const {id,on,volume}=channel,button=$(id),slider=$(id+'-volume');
   button.setAttribute('aria-pressed',String(on));
-  button.title=(on?'關閉':'開啟')+label+(id==='music'?' · '+titles[mode]:'');
+  button.title=(on?tr('關閉','Mute '):tr('開啟','Play '))+soundName(channel)+(id==='music'?' · '+title():'');
   button.setAttribute('aria-label',button.title);
   slider.value=on?volume:0;
-  slider.nextElementSibling.value=on?volume+'%':'關閉';
+  slider.nextElementSibling.value=on?volume+'%':tr('關閉','Off');
   slider.setAttribute('aria-valuetext',slider.nextElementSibling.value);
  }
  function stop(voice,seconds){
@@ -84,7 +87,7 @@ export function harbourAudio(initialMode){
  function fail(channel){
   channel.on=false;
   updateControls(channel);
-  error.textContent=channel.label+'未能播放，請再試一次。';
+  error.textContent=tr(channel.label+'未能播放，請再試一次。','Unable to play '+soundName(channel)+'. Please try again.');
   error.hidden=false;
   show(true);
   if(channel===music)stopMusic();
@@ -155,6 +158,11 @@ export function harbourAudio(initialMode){
    set(channel,+e.target.value);
   };
  }
+ document.addEventListener('walklanguage',()=>{
+  $('trackName').textContent=title();
+  for(const channel of [music,waves])updateControls(channel);
+  if(!error.hidden)error.textContent=tr('未能播放，請再試一次。','Audio unavailable. Please try again.');
+ });
  mix.onclick=()=>show(mixer.hidden);
  for(const event of ['pointerdown','focusin']){
   document.addEventListener(event,e=>{if(!e.target.closest('#sounds,.times'))show(false)});
@@ -163,10 +171,10 @@ export function harbourAudio(initialMode){
   if(e.code==='Escape'&&!mixer.hidden){show(false);mix.focus({preventScroll:true})}
  });
  document.addEventListener('visibilitychange',syncContext);
- $('trackName').textContent=titles[mode];
+ $('trackName').textContent=title();
  return function enter(index,autoplay=true){
   mode=index;
-  $('trackName').textContent=titles[mode];
+  $('trackName').textContent=title();
   updateControls(music);
   if(!chosen){
    if(!autoplay)return;
