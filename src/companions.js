@@ -19,7 +19,9 @@ function makeWalker(parent,mat,girl,second){
  const {head,curls}=(second?coastalHead:portrait)(suit.body,mat,girl);
  const neckDrop=second?(girl?.02:.009):(girl?.013:.019);
  head.position.set(0,eyeLine(girl)-HIP-neckDrop,.011);
- return {root,size,girl,...suit,head,curls};
+ // Local lip centres on the four meshes, measured in the face's eye frame.
+ const lip=girl?v(0,second?-.0726:-.0704,.115):v(0,second?-.075:-.0755,.1107);
+ return {root,size,girl,...suit,head,curls,lip,neck:head.position.clone(),mouth:v()};
 }
 
 // A planted sole travels backwards at path speed. Only the returning foot is lifted.
@@ -86,7 +88,7 @@ export function companions(scene,models,uniforms,initial=1){
  const world=walkSurface(scene,models);
  const rig=new T.Group();scene.add(rig);
  // Keep the camera, route sampler, gait and shadows alive across changes.
- let current,cast=[],mat,link,hold=1,hug=0,fresh=true;
+ let current,cast=[],mat,link,hold=1,hug=0,kiss=0,fresh=true;
  function select(which){
   if(current===which)return;
   const second=which===2,next=wardrobe(uniforms,second?coastalExpressions():null);
@@ -102,7 +104,7 @@ export function companions(scene,models,uniforms,initial=1){
   cast=incoming;mat=next;current=which;link=handLink(cast);fresh=true;
  }
  select(initial);
- const shadows=shadowPool(scene),inverseTorso=new T.Quaternion(),eyeOrigin=v();
+ const shadows=shadowPool(scene),inverseTorso=new T.Quaternion(),eyeOrigin=v(),lipLocal=v();
  let prev=-100,theta=0,follow=0,activity=0,focusY=0,zoom=0,clearance=10,phase=0;
  function hide(){
   rig.visible=shadows.mesh.visible=false;prev=-100;activity=0;fresh=true;
@@ -110,13 +112,20 @@ export function companions(scene,models,uniforms,initial=1){
  function frame(camera,s,time,dt,offset,elevation,reset,actions={}){
   const p=point(s),d=point(s+1.16).sub(point(s-1.16));
   const step=s-prev,jump=reset||abs(step)>.85;
-  const {holding=true,hugging=false,fireworks=false,reduced=false}=actions;
+  const {holding=true,hugging=false,kissing=false,fireworks=false,reduced=false}=actions;
   const move=(v,target,duration)=>fresh||reduced?Number(target):clamp(v+(target?1:-1)*dt/duration,0,1);
-  hold=move(hold,holding,.62);hug=move(hug,hugging,1.55);fresh=false;
+  hold=move(hold,holding,.62);
+  // Finish closing the embrace before leaning in. Retract in reverse order.
+  hug=move(hug,hugging||(!fresh&&!reduced&&kiss>0),1.55);
+  kiss=move(kiss,kissing&&hugging&&hug===1,kissing?.98:.68);
+  const leanIn=smoothstep(kiss,0,1);
+  mat.uniforms.kiss.value=leanIn;
+  fresh=false;
   const close=smoothstep(hug,.25,.92),turn=smoothstep(hug,.14,.82);
   const hand=hold*(1-smoothstep(hug,0,.28));
   mat.uniforms.embrace.value=smoothstep(hug,.78,.97);
-  const tangent=fireworks?(actions.front?PI/2:-PI/2):Math.atan2(d.x,d.z),stair=smoothstep(abs(d.y),.13,.68);
+  const bearing=actions.bearing??PI/2;
+  const tangent=fireworks&&!actions.walking?bearing-(actions.front?0:PI):Math.atan2(d.x,d.z),stair=smoothstep(abs(d.y),.13,.68);
   const change=(rate)=>jump?1:1-Math.exp(-dt*rate);
   theta+=wrap(tangent-theta)*change(11);
   follow+=wrap(theta-follow)*change(5.9);
@@ -136,6 +145,7 @@ export function companions(scene,models,uniforms,initial=1){
   let floor=0;
   for(const actor of cast){
    const {girl,root,body,arms,legs,pleats,size}=actor,side=girl?-1:1;
+   actor.head.position.copy(actor.neck);
    const stride=lerp(1.33,.81,stair)*(girl?.974:1.025);
    const gait=phase/(girl?.974:1.025)+(girl?.315:0),cycle=gait*tau;
    const sway=.016*activity*sin(cycle);
@@ -158,12 +168,14 @@ export function companions(scene,models,uniforms,initial=1){
     const reference=point(s+advance+lead).y+ground-p.y;
     let y=world.level(fx,fz,reference);
     if(abs(y-reference)>.205)y=reference;
-    const ankle=y+.006+(ANKLE+sample.lift+.062*abs(sample.roll))*size;
+    if(girl)sample.roll+=.137*leanIn;
+    const ankle=y+.006+(ANKLE+sample.lift+.062*abs(sample.roll)+(girl?.011*leanIn:0))*size;
     pelvis=Math.min(pelvis,ankle+Math.sqrt((reach*size)**2-advance**2)-.003);
     targets.push({ankle,advance,pitch:sample.roll});
     const alpha=1-.65*sample.lift/.22;
     shadows.add(fx+.036*az,y,fz+.036*ax,facing,.236*alpha,.42*alpha);
    }
+   if(!girl)pelvis-=.028*leanIn;
    root.position.set(x,pelvis,z);root.rotation.y=facing;
    const breath=sin(time*2.14+side);
    for(let i=0;i<2;i++){
@@ -208,15 +220,15 @@ export function companions(scene,models,uniforms,initial=1){
   // The orbit follows the path tangent, independent of the first-person landmark framing.
   const narrow=1-smoothstep(camera.aspect,.5,1.19);
   const short=innerHeight<535;
-  const yaw=follow+PI+offset;
+  const yaw=fireworks?bearing+offset-(actions.front?PI:0):follow+PI+offset;
   const dist=lerp(3.12,3.96,narrow)+(short?.32:0);
-  const h=fireworks?lerp(1.39,1.105,narrow):lerp(.925,.63,narrow)-(short?.115:0)+close*.115;
+  const h=fireworks?lerp(1.38,1.136,narrow)+.475*smoothstep(floor,5.4,7.4):lerp(.925,.63,narrow)-(short?.115:0)+close*.115+leanIn*lerp(.194,.277,narrow);
   focusY=lerp(focusY,floor+h,change(14));
   const focus=v(p.x,focusY,p.z);
   const front=smoothstep(-cos(offset),.1,.89);
-  const desired=fireworks?lerp(4.06,4.3,narrow):dist-front*lerp(.376,.46,narrow)-.24*close;
+  const desired=fireworks?lerp(4.06,4.3,narrow):dist-front*lerp(.376,.46,narrow)-.24*close-leanIn*lerp(.752,.963,narrow);
   zoom=lerp(zoom,desired,change(8));
-  const tilt=fireworks?clamp(-.053-elevation,-.52,.8):clamp(.212-.078*front+stair*.164+narrow*.056-elevation,.026,.99);
+  const tilt=fireworks?clamp(-.029+.079*smoothstep(floor,5.4,7.4)-elevation,-.52,.8):clamp(.212-.078*front+stair*.164+narrow*.056-.076*leanIn-elevation,.026,.99);
   const arm=v(sin(yaw)*cos(tilt),sin(tilt),cos(yaw)*cos(tilt));
   const limit=world.clearance(focus,focus.clone().addScaledVector(arm,zoom));
   clearance=Math.min(limit,lerp(clearance,limit,change(5)));
@@ -236,13 +248,26 @@ export function companions(scene,models,uniforms,initial=1){
    const side=girl?-1:1;
    const glance=smoothstep(sin(time*.73+side*.44),.86,1);
    const gaze=facing+activity*(.014*sin(time*.63+side)-side*.16*glance);
-   head.rotation.set(.01*breath-.022*activity+.088*stair+close*(girl?-.058:.197),
-    lerp(gaze,-.685,turn),-side*.085*close,'YXZ');
+   const pitch=.01*breath-.022*activity+.088*stair+close*(girl?-.058:.197);
+   head.rotation.set(lerp(pitch,girl?-.57:.27,leanIn),
+    lerp(lerp(gaze,-.685,turn),-.199,leanIn),lerp(-side*.085*close,.42,leanIn),'YXZ');
    head.quaternion.premultiply(inverseTorso.copy(body.quaternion).invert());
-   if(curls)curls.rotation.set(.065+.04*cos(cycle*2-.9)*activity,-head.rotation.y*.76,
-    -.52*head.rotation.z+.054*sin(cycle-.5)*activity+.012*breath);
+   if(curls)curls.rotation.set(.065+.674*leanIn+.04*cos(cycle*2-.9)*activity,-head.rotation.y*.76,
+    -(.52+.382*leanIn)*head.rotation.z+.054*sin(cycle-.5)*activity+.012*breath);
   }
-  return {angle:yaw,targets:cast,span,activity,heading:theta,hand,hug};
+  // Solve in world space so the two different necks, shoes and breathing
+  // cycles meet without freezing the upper bodies or stretching the rig.
+  if(kiss){
+   const [a,b]=cast;
+   for(const actor of cast)actor.head.localToWorld(actor.mouth.copy(actor.lip));
+   const contact=eyeOrigin.lerpVectors(a.mouth,b.mouth,.5);
+   for(const {head,body,mouth,lip} of cast){
+    mouth.lerp(contact,leanIn);
+    body.worldToLocal(mouth);
+    head.position.copy(mouth).sub(lipLocal.copy(lip).multiply(head.scale).applyQuaternion(head.quaternion));
+   }
+  }
+  return {angle:yaw,targets:cast,span,activity,heading:theta,hand,hug,kiss};
  }
  hide();
  return {frame,hide,select};

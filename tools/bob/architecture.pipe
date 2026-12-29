@@ -33,3 +33,17 @@ knee = extrude2d([(0,0),(.09,0),(.29,.35),(.68,.63),(1,.765),(1,.845),(0,.845)],
 vent = join([box(.09,1,.04,at=(0,0,i*.112)) for i in range(5)])
 # Bronze outer plates for the Avenue shade roots.
 flange = box(.194,.201,.07) | bevel(vertical,.038,segs=2)
+
+# Two sliding panes, headlight and sloped sill on the ferry terminal.
+sash = join([box(.093,.059,1.55,at=(-.01,i,0)) for i in [-.993,0,.993]],
+            [box(.108,2.06,.066,at=(-.01,0,h)) for h in [-.775,.404,.775]])
+sill = run([(.049,.043),(-.167,.04),(-.241,-.007),(-.234,-.083),(-.159,-.083),(-.152,-.052),(.049,-.052)])
+lightwell = box(.037,2.01,1.53)
+# Return lip above the covered shop fronts, and a recessed roller shutter.
+rainHood = run([(.034,.109),(-.418,.016),(-.439,-.014),(-.439,-.111),(-.38,-.111),(-.38,-.035),(.034,.064)])
+shutter = join([box(.043,2.2,.041,at=(0,0,i*.101)) for i in range(14)])
+# Cut stone bracket for the Clock Tower cornice.
+corbel = run([(.046,.2),(-.327,.2),(-.327,.123),(-.264,.115),(-.224,-.027),(-.131,-.102),(-.131,-.19),(.046,-.19)])
+# Bronze tree well and splayed timber-seat pedestal.
+wellRim = revolve([(.621,0),(.633,.082),(.699,.094),(.715,.078),(.715,0),(.621,0)],segs=20)
+seatLeg = run([(-.245,0),(.245,0),(.245,.068),(.114,.107),(.175,.325),(.254,.33),(.254,.378),(-.254,.378),(-.254,.33),(-.175,.325),(-.114,.107),(-.245,.068)])

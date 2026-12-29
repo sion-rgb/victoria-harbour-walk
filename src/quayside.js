@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {plaza} from './basins.js';
+import {plaza,angle as courtAngle} from './basins.js';
 import {place as mount} from './bob.js';
 import { Batch, Sectors, V, STEEL, LAMP, TAU, sin, cos, rng, tint, compact, WOOD, LEAF } from './kit.js';
 const pt=(e,n,h)=>V(n,h-1.38,e);
@@ -83,12 +83,39 @@ function trees(g,b,h){
   }
  }
 }
+// Keep the seating in the tree line, leaving the axial crossing and
+// the path beside the reflecting pools clear.
+function court(g,p,i,sign){
+ const fit=mount(g,p.x,p.y,p.z,courtAngle);
+ fit('wellRim',0x746957,STEEL,0,-.038);
+ g.post(p.x,p.y-.13,p.z,.646,.164,0x574638,0,.64,18,true);
+ for(let j=0;j<12;j++){
+  const a=j*Math.PI/6;
+  g.box(p.x+.438*cos(a),p.y+.043,p.z+.438*sin(a),.422,.018,.037,0x716a5d,STEEL,-a);
+ }
+ if(i%4===3)return;
+ const center=plaza(i>>2,sign*6.45,((i%4)-1)*7.25);
+ const angle=courtAngle+(sign<0?Math.PI:0);
+ const bench=mount(g,center.x,p.y-.045,center.z,angle);
+ for(const z of [-.728,.728]){
+   bench('seatLeg',0x9e9c94,21,0,0,z,1,1,.164);
+   bench('blade',0x4f5755,STEEL,.245,.584,z,.218,.588,.562);
+ }
+ for(let j=-2;j<=2;j++){
+   const x=.104*j;
+   g.box(center.x+x*cos(angle),p.y+.372,center.z-x*sin(angle),.094,.076,2.043,0xac7951,24,angle);
+ }
+ for(const h of [.58,.735])g.box(center.x+.196*cos(angle),p.y+h,center.z-.196*sin(angle),.049,.133,2.043,0x956240,24,angle);
+ bench('stripLight',0xffdda1,LAMP,-.138,.324,0,.83,1.14,1.46);
+}
 function landscaping(scene,mat){
  const plants=new Sectors(53);
  for(let i=0;i<8;i++)for(let sign of [-1,1]){
     const p=plaza(i>>2,sign*6.64,((i%4)-1.5)*7.25);
     p.y=i<4?2.81:2.74;
-    palms(plants.at(p.x,p.z),p,rad(6.9,9.31));
+    const g=plants.at(p.x,p.z);
+    palms(g,p,rad(6.9,9.31));
+    court(g,p,i,sign);
  }
  for(let [e,n] of [[524,199],[531,196],[537,193],[542,189],[549,187],[555,184],[562,178],[565,172],[571,169],[574,165],[577,157],[584,149],[580,150],[514,206],[497,208]]){
    trees(plants.at(n,e),pt(e,n,4.13),rad(5.2,8.72));
@@ -148,6 +175,16 @@ function sign(scene,mat){
  for(let i=-3;i<=3;i++){
    const z=i*2.36;
    roof('blade',0x515653,STEEL,8.31,3.512,z,.793,2.384,1.16);
+   const mid=z+1.18;
+   roof('rainHood',0x637777,STEEL,8.236,4.577,mid,1.4,1.31,2.36);
+   roof('sill',0x979a8e,21,8.211,2.369,mid,.8,1.42,2.336);
+   roof('transom',0xa8b2ae,STEEL,8.251,4.067,mid,.79,.74,2.29);
+   if(i===-2||i===1){
+    roof('shutter',0x6f797c,STEEL,8.21,2.516,mid,1,1.121,.984);
+   }else{
+    roof('sash',0x87938e,STEEL,8.209,3.248,mid,1,1.021,1.078);
+    roof('blade',0xc3bb97,STEEL,8.157,3.257,mid+.142,.38,.371,.432);
+   }
    roof('coping',0xeee6ce,STEEL,8.339,4.524,z+1.18,.68,.76,2.36);
    roof('stripLight',0xffdeb2,LAMP,8.207,4.439,z+1.18,.82,.87,1.97);
  }

@@ -10,12 +10,19 @@ import {compact,lite,phoneAssets,land,binary} from './assets.js';
 const shader=common+streetShader+nightWindows+`
 uniform vec4 vehicles[8];
 uniform sampler2D atlas,stonePhoto,pavingPhoto;
-uniform float vegetation,terrain,infrastructure,mall;
+uniform float vegetation,terrain,infrastructure,mall,landmark;
 varying vec2 surfaceUV;
 varying vec3 wp;
 uniform sampler2D sunMap;
 uniform mat4 sunMatrix;
 uniform float texel;
+ // Subpixel joints fade independently on each axis at glancing angles.
+ float jointMask(vec2 uv,vec2 halfWidth){
+  vec2 w=max(fwidth(uv),vec2(.0001));
+  vec2 d=abs(fract(uv+.5)-.5);
+  vec2 lines=(1.-smoothstep(halfWidth,halfWidth+w*.8,d))*(1.-smoothstep(.18,.63,w));
+  return max(lines.x,lines.y);
+ }
  float shadeAt(vec3 n){
   vec3 q=(sunMatrix*vec4(wp+.031*n,1.)).xyz*.5+.5;
   float margin=smoothstep(.008,.119,min(.5-abs(q.x-.5),.5-abs(q.y-.5)));
@@ -43,6 +50,39 @@ void main(){
  vec3 lamp=period(vec3(.42,.236,.12),vec3(.212,.168,.129),vec3(.082,.055,.029));
  float shade=dist<82.?shadeAt(n):0.;
  vec3 c=mix(vec3(bright),rgb,1.04)*(air+lamp*s);
+ if(landmark>.5&&dist<156.){
+  float gain=1.-smoothstep(95.,156.,dist);
+  if(landmark<1.5){
+   // Sand-coloured ceramic panels on the twin halls. Orient the coursing
+   // along the local facade rather than projecting through the glazing.
+   vec2 uv=vec2(wp.z-wp.x,wp.y);
+   float mask=smoothstep(.32,.61,bright)*(1.-smoothstep(.06,.34,abs(n.y)));
+   float tiles=jointMask(uv*vec2(4.,5.),vec2(.017));
+   float bays=jointMask(uv*vec2(.333333,.417),vec2(.005));
+   vec3 ceramic=vec3(.85,.709,.62)*(air+lamp*s);
+   c=mix(c,mix(c,ceramic,.35)*(1.-.096*tiles-.057*bays),gain*mask);
+  }else if(landmark<2.5){
+   // Radial joints on the Space Museum shell. Exclude the rectangular
+   // walkway, water and plinth even though they share the same mesh.
+   vec2 d=wp.xz-vec2(258.35,769.75);
+   float radius=length(d);
+   float sphere=length(vec3(d,wp.y-2.63));
+   float skin=(1.-smoothstep(2.4,4.4,abs(sphere-23.37)))*smoothstep(3.63,3.96,wp.y);
+   float arc=atan(d.y,d.x)*15.278875;
+   float row=atan(wp.y-2.63,max(radius,.01))*24.;
+   float joints=jointMask(vec2(arc,row),vec2(.006,.009));
+   float studs=jointMask(vec2(arc*5.,row*5.),vec2(.02));
+   vec3 shell=vec3(.911,.915,.89)*(air+lamp*s);
+   shell*=.829+.17*smoothstep(3.6,17.,wp.y)+.02*hash21(floor(vec2(arc,row)));
+   c=mix(c,mix(c,shell,.59)*(1.-.067*joints-.041*studs),gain*skin);
+  }else{
+   vec2 uv=vec2(dot(wp.xz,abs(n.x)>.7?vec2(.65,.76):vec2(.76,-.65)),wp.y)/vec2(.255,.09);
+   uv.x+=.5*mod(floor(uv.y),2.);
+   float joint=jointMask(uv,vec2(.016,.045));
+   float brick=smoothstep(.071,.169,rgb.r-rgb.b)*(1.-smoothstep(21.55,21.72,wp.y));
+   c=mix(c,mix(c,vec3(.702,.351,.247)*(air+lamp*s),.33)+.064*joint,gain*brick);
+  }
+ }
  // Break up satellite colour on pavement and add the small joints and aggregate lost at map scale.
  if(terrain>.5&&n.y>.80&&wp.y>1.82&&dist<48.){
   vec2 uv=wp.xz*mat2(.997,.078,-.078,.997);
@@ -298,7 +338,9 @@ export async function survey(scene,skyline,uniforms,progress){
       const geo=read(arr,meta,n,bytesPerIndex,rep);
       const m=new T.ShaderMaterial({
        uniforms:{...profile(meta),vehicles:uniforms.vehicles,streetMap:uniforms.streetMap,clock:uniforms.clock,day:uniforms.day,night:uniforms.night,noiseMap:uniforms.noiseMap,stonePhoto:uniforms.stonePhoto,pavingPhoto:uniforms.pavingPhoto,
-          sunMatrix:uniforms.sunMatrix,sunMap:uniforms.sunMap,texel:uniforms.texel,atlas:{value:tex},mall:{value:meta.id.startsWith('B36052')?1:0},terrain:{value:type==='T'||type==='G'?1:0},vegetation:{value:type==='V'?1:0},infrastructure:{value:type==='I'?1:0}},
+          sunMatrix:uniforms.sunMatrix,sunMap:uniforms.sunMap,texel:uniforms.texel,atlas:{value:tex},
+          landmark:{value:meta.id.startsWith('B35606')?1:meta.id.startsWith('B35752')?2:meta.id.startsWith('B35515')?3:0},
+          mall:{value:meta.id.startsWith('B36052')?1:0},terrain:{value:type==='T'||type==='G'?1:0},vegetation:{value:type==='V'?1:0},infrastructure:{value:type==='I'?1:0}},
        side:T.DoubleSide,
        vertexShader:`varying vec2 surfaceUV;varying vec3 wp;
        void main(){surfaceUV=uv;wp=position;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,

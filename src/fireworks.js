@@ -130,17 +130,22 @@ function shells(){
 
 // The skyline scene is also rendered into the harbour reflection. Allocate
 // particles only on first use and reuse both meshes for subsequent shows.
-export function harbourShow(skyline,origin,light){
+export function harbourShow(skyline,light){
  let mesh,time=.98;
- return (enabled,dt,aspect,pixels,reduced)=>{
+ return (enabled,dt,aspect,pixels,reduced,origin,bearing)=>{
   if(!enabled){
    if(mesh)mesh.visible=false;
    light.value.set(0,0,0);time=.98;return;
   }
   if(!mesh){
-   mesh=shells();mesh.position.set(origin.x-545,0,origin.z);
+   mesh=shells();
+   mesh.traverse(o=>o.layers.enable(1));
    skyline.add(mesh);
   }
+  // The launch line follows the water side of the route, including the turn
+  // along Salisbury Road. Walking never changes the show's phase.
+  mesh.position.set(origin.x-545*Math.sin(bearing),0,origin.z-545*Math.cos(bearing));
+  mesh.rotation.y=bearing-Math.PI/2;
   mesh.visible=true;
   time=(time+dt*(reduced?.32:1))%period;
   const u=mesh.material.uniforms;
@@ -154,5 +159,58 @@ export function harbourShow(skyline,origin,light){
    const c=colours[palette],k=(reduced?.046:.105)*Math.exp(-age*1.64);
    light.value.x+=c[0]*k;light.value.y+=c[1]*k;light.value.z+=c[2]*k;
   }
+ };
+}
+
+// When the route runs under a roof or behind a building, show the same
+// particles on the same clock in a second, scissored sea view. No extra
+// canvas, video download or offscreen texture is needed.
+export function shelteredView(skyline,models,panel){
+ const camera=new T.PerspectiveCamera(38,1,.1,8000);
+ camera.layers.set(1);skyline.getObjectByName('Sky').layers.enable(1);
+ const ray=new T.Raycaster(),source=new T.Vector3(),last=new T.Vector3(Infinity,0,0);
+ const hits=[],obstacles=[];
+ const look=new T.Vector3(),size=new T.Vector2();
+ let blocked=false;
+ for(const {group,meta} of models){
+  if(!/^[BIT]/.test(meta.id))continue;
+  group.traverse(o=>{if(o.isMesh)obstacles.push(o)});
+ }
+ function test(origin,bearing){
+  let covered=0;
+  for(const offset of [0,-.204,.204]){
+   look.set(-Math.sin(bearing+offset),.318,-Math.cos(bearing+offset)).normalize();
+   ray.set(origin,look);ray.near=.25;ray.far=148;
+   hits.length=0;
+   ray.intersectObjects(obstacles,false,hits);
+   if(hits.length)covered++;
+  }
+  return covered>=2;
+ }
+ return (renderer,enabled,origin,bearing)=>{
+  if(!enabled){panel.hidden=true;return false}
+  if(last.distanceToSquared(origin)>.95){
+   source.copy(origin);source.y+=1.65;
+   blocked=test(source,bearing);
+   last.copy(origin);
+  }
+  panel.hidden=!blocked;
+  if(!blocked)return false;
+  const rect=panel.getBoundingClientRect();
+  const w=Math.round(rect.width),h=Math.round(rect.height);
+  if(!w||!h)return false;
+  renderer.getSize(size);
+  const x=Math.round(rect.x),y=Math.round(size.y-rect.bottom);
+  camera.position.copy(source);camera.rotation.set(.264,bearing,0,'YXZ');
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  const u=skyline.getObjectByName('Harbour fireworks').material.uniforms;
+  const px=u.scalePx.value,wide=u.spread.value;
+  u.scalePx.value=.47;u.spread.value=1.01;
+  renderer.setScissorTest(true);
+  renderer.setScissor(x,y,w,h);renderer.setViewport(x,y,w,h);
+  renderer.render(skyline,camera);
+  renderer.setScissorTest(false);renderer.setViewport(0,0,size.x,size.y);
+  u.scalePx.value=px;u.spread.value=wide;
+  return true;
  };
 }

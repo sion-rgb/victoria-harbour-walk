@@ -90,7 +90,7 @@ export function wardrobe(uniforms,customAtlas=null){
  const {day,night,streetMap,sunMap,sunMatrix,clock}=uniforms;
  const atlas=customAtlas||expressionMap();
  return new T.ShaderMaterial({side:T.DoubleSide,
-  uniforms:{day,night,clock,embrace:{value:0},shellLight:uniforms.shellLight||{value:v()},streetMap,sunMap,sunMatrix,portraits:{value:atlas}},
+  uniforms:{day,night,clock,embrace:{value:0},kiss:{value:0},shellLight:uniforms.shellLight||{value:v()},streetMap,sunMap,sunMatrix,portraits:{value:atlas}},
   vertexShader:`
    attribute vec3 tone,detail;
    varying vec3 color,norm,wp,pattern;
@@ -101,7 +101,7 @@ export function wardrobe(uniforms,customAtlas=null){
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
   fragmentShader:`
-   uniform float day,night,clock,embrace;
+   uniform float day,night,clock,embrace,kiss;
    uniform vec3 shellLight;
    uniform mat4 sunMatrix;
    uniform sampler2D sunMap,portraits;
@@ -192,6 +192,16 @@ export function wardrobe(uniforms,customAtlas=null){
     if(kind==6){
      // Vertex colours encode facial exposure, atlas column and soft edge.
      vec3 face=expression(vec2(a,b),color.g);
+     if(kiss>0.){
+      // Soften the open smile into a small closed lip line.
+      vec2 p=vec2(a,b-${customAtlas?'51.8':'50.5'});
+      float region=(1.-smoothstep(.69,1.,length(p/vec2(28.,16.))))*kiss;
+      vec3 skinTone=expression(vec2((a<0.?-1.:1.)*26.,b),color.g);
+      float seam=abs(p.y-.013*p.x*p.x);
+      float line=(1.-smoothstep(.27,1.35,seam))*(1.-smoothstep(5.,10.,abs(a)));
+      vec3 lips=mix(skinTone,vec3(.818,.356,.34),.48*spot(p,vec2(11.,4.)));
+      face=mix(face,mix(lips,vec3(.47,.189,.17),.88*line),region);
+     }
      c=mix(${customAtlas?'mix(vec3(.996,.839,.749),vec3(.941,.737,.604),color.g)':'vec3(1.,.85,.749)'},face,color.b);
      c*=mix(vec3(.44,.141,.068),vec3(1.),color.r);
     }

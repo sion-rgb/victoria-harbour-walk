@@ -1,4 +1,4 @@
-import {Batch,STEEL,PAINT,NEON,GOLD,compact,cos,sin} from './kit.js';
+import {Batch,STEEL,PAINT,NEON,GOLD,V,compact,cos,sin} from './kit.js';
 import {frontages,place} from './bob.js';
 
 // Survey coordinates and storey heights are in metres. The strips are fitted
@@ -21,6 +21,13 @@ function trim(g,id,y,lines){
    const fit=place(g,x+dx*.5,y,z+dz*.5,Math.atan2(dx,dz));
    const size=dome&&y>4?.42:retail?1.38:hall?.73:1;
    fit(reveal?'cornice':'drip',tone,kind,-.038,0,0,size,size,length+.024);
+   if(retail&&y===25.78&&length>1.8){
+    for(const h of [-4.64,-2.23]){
+     fit('sill',0xbba18e,23,-.094,h,0,1.24,1.071,length+.018);
+    }
+    const bays=Math.ceil(length/2.05);
+    for(let i=1;i<bays;i++)fit('blade',0x987664,23,-.017,-2.32,length*(i/bays-.5),.45,4.64,.517);
+   }
    if(retail||ferry||id==='B35976'){
     fit('stripLight',retail?0xeab76b:0xe4d2b4,NEON,-.133,-.098*size,0,1,.74,length);
    }
@@ -50,19 +57,79 @@ function tower(g){
    }
    side('coping',ivory,PAINT,-distance-.095,3.074,offset,1.57,1.54,6.51);
    side('drip',0xc6a482,PAINT,-distance-.05,-2.146,offset,1.31,1.3,3.47);
+   for(let j=-4;j<=4;j++)side('corbel',0xd4c8b3,21,-distance,2.675,offset+j*.722,1,1.16,.23);
+   // Stepped granite at the four corners, clear of the dials and brickwork.
+   for(const d of [-1,1]){
+    for(const y of [-18.51,-13.76,-8.98,-4.26,1.97])
+      side('sill',0xd7c9b7,21,-distance-.025,y,offset+d*2.416,1.12,2.32,1.43);
+   }
+ }
+}
+// Measured northing, easting and coping elevation on the harbour edge
+// of the Cultural Centre. Vary elevation independently of plan curvature.
+const roofEdge=[
+ [218.02,518,42.95],[216.58,524,40.14],[215.09,530,37.44],[213.57,536,34.82],
+ [212.11,542,32.67],[210.4,548,30.74],[208.43,554,29.09],[206.08,560,27.78],
+ [204.71,563,27.27],[203.15,566,26.83],[201.33,569,26.63],[199.26,572,26.24],
+ [196.82,575,26.73],[193.87,578,27.34],[190.55,581,28.23],[186.34,584,30.07],
+ [181.5,587,32.5],[175.89,590,35.83],[169.94,593,39.58],[163.96,596,43.78],
+ [158,599,48.11],[151.98,602,52.57],[145.89,605,56.96],[143.1,607,58.92],
+ [143.67,614,58.92],[144.15,620,58.92],[144.63,626,58.92],[145.12,632,58.92],[145.84,641,58.92]
+];
+function auditorium(g){
+ for(let i=1;i<roofEdge.length;i++){
+  const [x,z,y]=roofEdge[i-1],[X,Z,Y]=roofEdge[i],a=Math.atan2(X-x,Z-z);
+  const edge=(h,r,tone,kind)=>g.pole(V(x-.071*cos(a),y+h,z+.071*sin(a)),
+   V(X-.071*cos(a),Y+h,Z+.071*sin(a)),r,tone,kind,r,6);
+  edge(-.112,.18,0xe3d2bc,21);
+  edge(-.592,.085,0x967260,PAINT);
+  edge(-.646,.034,0xffd298,NEON);
+  const fit=place(g,x,0,z,a);
+  const height=y-13.43;
+  fit('blade',0xb39687,PAINT,-.025,12.78+height/2,0,.64,height,.8);
+ }
+}
+// Separate bays at each change of bearing. Keep the roof edge continuous
+// but leave sightlines between the piers and through the boarding lanes.
+function ferryWall(g,x,z,degrees,width,count,upper,lower){
+ const row=place(g,x,0,z,degrees*Math.PI/180);
+ const pitch=width/count,top=upper?9.25:5.34,base=lower?2.38:5.55;
+ for(let i=0;i<=count;i++){
+  const at=-width/2+pitch*i;
+  row('blade',0xc9cabb,PAINT,-.052,(top+base)/2,at,1.62,top-base,1.55);
+  if(i===count)break;
+  const mid=at+pitch/2;
+  for(const y of [3.817,7.176]){
+   if(y<base||y>top)continue;
+   const w=(pitch-.217)/2.06;
+   row('lightwell',i%4===1?0x49636a:0x37505c,22,-.105,y,mid,1,1,w);
+   row('sash',0xe2dfca,PAINT,-.152,y,mid,1,1,w);
+   row('sill',0x588482,STEEL,-.13,y-.839,mid,1.07,1.36,pitch-.172);
+   row('rainHood',0x467573,PAINT,-.052,y+.913,mid,.9,1,pitch);
+  }
+  if(upper)row('vent',0x576a69,STEEL,-.085,8.46,mid,1.38,.865,pitch*.78);
+  row('stripLight',0xffd49b,NEON,-.24,5.36,mid,1.4,1.63,pitch-.32);
+ }
+ for(const y of [base,5.466,top]){
+  if(y!==base&&Math.abs(y-(upper?base:top))<.2)continue;
+  row('coping',0xd6d7c6,PAINT,-.09,y,0,2.23,1.38,width+.16);
+  row('transom',0x376261,PAINT,-.18,y+.131,0,1.3,.94,width+.18);
  }
 }
 function terminal(g){
- const pier=place(g,153.48,0,431.84,52.7*Math.PI/180);
- for(let i=-12;i<=9;i++){
-  const z=2.34*i;
-  pier('blade',0xc2c5bc,PAINT,-.025,5.74,z,1.64,6.73,1.69);
-  if(i%2===0){
-   pier('vent',0x535d5a,STEEL,-.078,8.536,z+1.14,1.7,.88,1.46);
-   pier('stripLight',0xffdca6,NEON,-.117,5.46,z+1.14,1.75,1.36,1.89);
-  }
+ ferryWall(g,155.45,433.30,52.76,41.61,18,true,true);
+ ferryWall(g,172.87,456.52,52.3,14.76,6,true,true);
+ ferryWall(g,181.68,447.48,-37.6,16.28,7,true,false);
+ ferryWall(g,167.43,457.22,7.5,10.18,4,false,true);
+ ferryWall(g,170.13,464.25,52.4,5.57,2,false,true);
+ const quay=place(g,177.01,0,469.63,51.8*Math.PI/180);
+ quay('coping',0xb4b19e,21,-.099,3.38,0,2,1.22,11.99);
+ for(let n=-4;n<=4;n++){
+  const t=n*1.454;
+  quay('blade',0x2b3637,PAINT,-.087,1.391,t,1.86,2.94,2.99);
+  quay('blade',0x799294,STEEL,-.062,3.931,t,.42,1.046,.68);
  }
- for(const y of [2.382,5.463,9.225])pier('coping',0xd6d7c6,PAINT,-.09,y,-3.51,2.23,1.38,49.29);
+ for(const h of [3.801,4.133,4.463])quay('transom',0x94a4a4,STEEL,-.065,h,0,.52,.77,11.74);
 }
 function screen(g,x,z,angle,width,n){
  const fit=place(g,x,42.655,z,angle*Math.PI/180);
@@ -71,6 +138,67 @@ function screen(g,x,z,angle,width,n){
   fit('louvre',i%5?0x65574d:0xa28768,23,-.032,0,offset,1,9.38,1);
  }
  for(const y of [-4.729,4.729])fit('transom',0x685647,23,0,y,0,1.53,.95,width+.09);
+}
+// Dotted K11 letters and smaller, individually spaced MUSEA strokes.
+// The local horizontal coordinate follows the run of glass above the opening.
+function docksideSign(g){
+ const a=.073,x=219.12,z=1057.75,fit=place(g,x,25,z,a);
+ const point=(u,v,d)=>V(x+sin(a)*u-cos(a)*d,25+v,z+cos(a)*u+sin(a)*d);
+ fit('lightwell',0x819398,22,-.116,0,0,2.6,6.26,4.28);
+ for(const side of [-1,1]){
+  fit('blade',0x74624c,GOLD,-.129,0,4.316*side,.9,9.67,1.26);
+  fit('stripLight',0xffda95,NEON,-.242,4.62*side,0,1,1.07,8.48);
+ }
+ for(let i=-4;i<=4;i++){
+  fit('blade',0x657580,23,-.168,0,i*1.055,.254,9.57,.391);
+  for(let j=-2;j<=2;j++){
+   const p=point(i*1.055,j*1.932,.212);
+   g.pole(p,point(i*1.055,j*1.932,.259),.043,0xc1c6bb,STEEL,.044,5,true);
+  }
+ }
+ for(const y of [-4.81,4.81])fit('transom',brass,GOLD,-.162,y,0,1.1,1.04,8.68);
+ const dot=(u,v)=>{
+  g.pole(point(u,v,.177),point(u,v,.391),.205,0x514131,PAINT,.212,8);
+  g.pole(point(u,v,.391),point(u,v,.425),.212,0xe0bf72,GOLD,.193,8,true);
+ };
+ for(let i=-3;i<=3;i++){
+  for(const u of [-2.91,.56,2.89])dot(u,.68+i*.474);
+  if(i!==0)dot(-2.46+Math.abs(i)*.419,.68+i*.474);
+ }
+ for(const u of [.56,2.89]){dot(u-.474,1.764);dot(u-.948,1.43)}
+ const letters=[
+  [[0,0,0,1,.444,.353,.888,1,.888,0]],
+  [[0,1,0,.187,.194,0,.62,0,.814,.187,.814,1]],
+  [[.79,.926,.626,1,.137,1,0,.849,0,.627,.803,.378,.803,.148,.657,0,.184,0,0,.088]],
+  [[.764,1,0,1,0,0,.764,0],[0,.528,.66,.528]],
+  [[0,0,.432,1,.864,0],[.19,.386,.674,.386]]
+ ];
+ letters.forEach((paths,i)=>{
+  for(const line of paths)for(let k=2;k<line.length;k+=2){
+   const p=j=>point(-3.182+i*1.382+line[j],-2.877+line[j+1],.314);
+   g.pole(p(k-2),p(k),.058,0x493d34,PAINT,.058,6,true);
+  }
+ });
+}
+// The bronze perimeter projects beyond the glazed lobby. A pair of
+// stepped fascias catches the sun above the narrow storefront divisions.
+function arcade(g,x,z,a,width,n){
+ const row=place(g,x,0,z,a*Math.PI/180);
+ const pitch=width/n;
+ for(const [y,projection] of [[7.67,1.62],[12.28,1.27],[18.22,1.88]]){
+  row('rainHood',0x99724c,GOLD,-.09,y,0,projection,1.46,width);
+  row('stripLight',0xffd697,NEON,-.33*projection,y-.145,0,1,.97,width-.18);
+  row('sill',0x59402f,23,-.05,y+.175,0,1.51,1.43,width);
+ }
+ for(let j=0;j<n;j++){
+  const mid=-width/2+(j+.5)*pitch;
+  for(const side of [-1,1]){
+   row('blade',0x926445,GOLD,-.107,15.269,mid+side*.31*pitch,.74,5.65,.573);
+   place(g,x+sin(a*Math.PI/180)*(mid+side*.36*pitch),7.17,
+    z+cos(a*Math.PI/180)*(mid+side*.36*pitch),a*Math.PI/180+Math.PI)('knee',0x7d593d,23,.088,0,0,.56,.49,.668);
+  }
+  row('transom',0x9a754b,GOLD,-.09,16.864,mid,1.32,.789,pitch);
+ }
 }
 const levels=(a,h,n)=>Array.from({length:n},(_,i)=>a+h*i);
 function mullions(g,id){
@@ -87,6 +215,10 @@ function mullions(g,id){
   case 'B36056':
    bays(g,239.2,1106.02,26,69.51,47.39,77.78,19,0x929696,1.3,1.03);break;
   case 'B36052':
+   docksideSign(g);
+   arcade(g,216.75,1026.13,4.48,20.29,10);
+   arcade(g,218.21,1046.37,4.38,10.66,5);
+   arcade(g,226.11,1094.12,25.02,22.32,11);
    screen(g,219.74,1043.25,4.5,17.5,37);
    screen(g,230.41,1099.55,25.3,37.1,77);
    screen(g,241.63,1121.75,31.4,11.7,24);
@@ -94,6 +226,12 @@ function mullions(g,id){
    bays(g,225.76,1093.4,24.9,23.72,4.26,18.12,12,0x876349,1.46,1.81,[7.71,12.25]);
    break;
   case 'B35962':
+   // Paired bronze rails around the long ribbon windows of the Regent.
+   const hotel=place(g,151.85,0,996.31,4.6*Math.PI/180);
+   for(const y of levels(20.21,2.987,13)){
+    hotel('sill',0xa99e90,23,-.046,y,0,1.06,1.68,72.32);
+    hotel('transom',0x83776b,23,-.031,y+1.99,0,1,.84,72.32);
+   }
    bays(g,151.85,996.31,4.6,72.32,19.17,58.1,20,0xa69680,.89,.78,levels(19.38,2.987,13));
    bays(g,161.37,945.78,-40.9,37.27,19.17,57.91,10,0xa69680,.88,.86);break;
   case 'B35976':
@@ -101,6 +239,7 @@ function mullions(g,id){
   case 'B35763':
    bays(g,168.54,814.18,30.7,35.48,12.04,29.91,17,0xa7a7a1,.72,.88);
    break;
+  case 'B35606':auditorium(g);break;
   case 'B35419':terminal(g);break;
  }
 }

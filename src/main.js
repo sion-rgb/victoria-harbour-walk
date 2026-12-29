@@ -19,17 +19,21 @@ import {visitors} from './visitors.js';
 import {roadTraffic} from './traffic.js';
 import {groundSampler} from './ground.js';
 import {leafTexture} from './quay.js';
-import {harbourShow} from './fireworks.js';
+import {harbourShow,shelteredView} from './fireworks.js';
 import {harbourAudio} from './audio.js';
 
 const $=id=>document.getElementById(id), canvas=$('world'),clamp=T.MathUtils.clamp;
 const modeButtons=[...document.querySelectorAll('[data-mode]')];
 const metres=p=>p;
-// Keep the waterfront camera clear of the circular planter beside the marker.
-const showAt=trip[8][2]-6;
+// The eastern seawall turns from south-east towards south at Dockside.
+function seaward(p){
+ const dock=1-T.MathUtils.smoothstep(Math.abs(p.z-1082),13,46);
+ const regent=1-T.MathUtils.smoothstep(Math.abs(p.z-1036),1.2,10);
+ return Math.PI/2+.8*T.MathUtils.smoothstep(p.z,1057,1242)-.82*dock+.7*regent;
+}
 const angles=[...document.querySelectorAll('[data-view]')];
 function framing(){
- if(fireworks)return view==='first'?[Math.PI/2,.137]:[view==='front'?Math.PI:0,0];
+ if(fireworks)return view==='first'?[seaward(point(s)),.17]:[view==='front'?Math.PI:0,0];
  if(view==='first')return framingAt(s,camera.aspect);
  if(view==='front')return [Math.PI,0];
  const pier=1-T.MathUtils.smoothstep(Math.abs(s-trip[13][2]),2,17);
@@ -47,7 +51,7 @@ let view=angles.find(b=>b.dataset.view===params.get('view'))?.dataset.view||'pai
 let couple=params.get('couple')==='2'?2:1;
 const hold=[false,true,true];
 hold[couple]=params.get('hands')!=='0';
-let hugging=false,fireworks=false,returnSpot=null,resumeAfter=false;
+let hugging=false,kissing=false,fireworks=false,returnSpot=null,resumeAfter=false;
 let pair,following=null,cameraCut=true;
 const firstStop=trip[Number(params.get('stop'))-1]||trip[13];
 let mode=Math.max(0,['day','dusk','night'].indexOf(params.get('time')));
@@ -126,6 +130,8 @@ function describeActions(){
  $('hands').setAttribute('aria-pressed',String(held));
  $('hands').title=held?'放手，並肩漫步 (H)':'拖手同行 (H)';
  $('hug').setAttribute('aria-pressed',String(hugging));
+ $('kiss').setAttribute('aria-pressed',String(kissing));
+ $('kiss').title=kissing?'回到擁抱 (K)':'擁抱接吻 (K)';
  $('fireworks').setAttribute('aria-pressed',String(fireworks));
 }
 function showNote(message){
@@ -139,7 +145,7 @@ function syncActions(){
  if(!location.protocol.startsWith('http'))return;
  const url=new URL(location.href);
  for(const [key,value] of [['couple',couple===2?'2':''],['hands',hold[couple]?'':'0'],
-      ['hug',hugging?'1':''],['fireworks',fireworks?'1':'']]){
+      ['hug',hugging?'1':''],['kiss',kissing?'1':''],['fireworks',fireworks?'1':'']]){
   if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);
  }
  try{history.replaceState(history.state,'',url)}catch{/* Embedded browsers can disallow URL changes. */}
@@ -154,52 +160,41 @@ function setMode(index){
  mode=index;
  modeButtons.forEach((p,j)=>p.setAttribute('aria-pressed',String(j===mode)));
 }
-// A moment borrows the camera and pause state. Either action can be
-// joined or left first without losing the original walking position.
-function pauseForMoment(){
- if(!hugging&&!fireworks)resumeAfter=auto;
- stopMotion();playState(false);
-}
-function resumeWalk(){
- if(!hugging&&!fireworks&&resumeAfter){playState(true);resumeAfter=false}
-}
-function toggleHug(){
- if(!hugging){
-  pauseForMoment();
+// Only the embrace pauses the walk. Fireworks have their own time and view.
+function setHug(on,kiss=false){
+ if(on&&!hugging){
+  resumeAfter=auto;stopMotion();playState(false);
   if(view==='first')switchView('front');
  }
- hugging=!hugging;
- resumeWalk();syncActions();
- $('coupleNote').hidden=true;
+ hugging=on;kissing=on&&kiss;
+ if(!on&&resumeAfter){playState(true);resumeAfter=false}
+ syncActions();$('coupleNote').hidden=true;
 }
+function toggleHug(){setHug(!hugging)}
+function toggleKiss(){setHug(true,!kissing)}
 function toggleHands(){
- if(hugging){hugging=false;hold[couple]=true;resumeWalk()}
- else hold[couple]=!hold[couple];
+ if(hugging){hold[couple]=true;setHug(false);return}
+ hold[couple]=!hold[couple];
  syncActions();
  if(view==='first')showNote((hold[couple]?'已拖手':'已放手')+'，撳「正面」睇兩人同行');
 }
 function toggleFireworks(){
  if(!fireworks){
-  pauseForMoment();
   returnSpot={s,mode,look,pitch,guided,view};
-  fireworks=true;s=showAt;setMode(2);home(true);
+  fireworks=true;setMode(2);home(true);
  }else{
-  fireworks=false;s=returnSpot.s;setMode(returnSpot.mode);
-  if(view===returnSpot.view){
+  fireworks=false;setMode(returnSpot.mode);
+  if(view===returnSpot.view&&Math.abs(s-returnSpot.s)<.1){
    guided=returnSpot.guided;look=targetLook=returnSpot.look;pitch=targetPitch=returnSpot.pitch;cameraCut=true;
   }else home(true);
-  returnSpot=null;resumeWalk();
+  returnSpot=null;
  }
- // Change the track, preserving silence on entry and on return.
- enterSoundscape(mode,false);
- updateRoute();syncActions();
+ enterSoundscape(mode,false);syncActions();
  $('coupleNote').hidden=true;
 }
 function finishMoments(){
- if(!hugging&&!fireworks)return;
- resumeAfter=false;hugging=false;
- if(fireworks)toggleFireworks();
- else syncActions();
+ if(!hugging)return;
+ resumeAfter=false;setHug(false);
 }
 function switchView(next){
  if(next==='first'&&hugging)toggleHug();
@@ -237,10 +232,11 @@ function bind(){
  });
  describeCouple();$('couple').onclick=swapCouple;
  describeActions();
- $('hands').onclick=toggleHands;$('hug').onclick=toggleHug;
+ $('hands').onclick=toggleHands;$('hug').onclick=toggleHug;$('kiss').onclick=toggleKiss;
  $('fireworks').onclick=toggleFireworks;
  if(params.get('fireworks')==='1')toggleFireworks();
- if(params.get('hug')==='1')toggleHug();
+ if(params.get('kiss')==='1')toggleKiss();
+ else if(params.get('hug')==='1')toggleHug();
  for(const b of angles){
    b.setAttribute('aria-pressed',String(b.dataset.view===view));
    b.onclick=()=>switchView(b.dataset.view);
@@ -284,7 +280,7 @@ function bind(){
  }
  window.addEventListener('keydown',e=>{
     if(dialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
-    const action={KeyC:swapCouple,KeyH:toggleHands,KeyB:toggleHug,KeyF:toggleFireworks}[e.code];
+    const action={KeyC:swapCouple,KeyH:toggleHands,KeyB:toggleHug,KeyK:toggleKiss,KeyF:toggleFireworks}[e.code];
     if(action){
       if(!e.repeat)action();
       return;
@@ -293,7 +289,7 @@ function bind(){
       if(!e.repeat)switchView(angles[(angles.findIndex(b=>b.dataset.view===view)+1)%angles.length].dataset.view);
       return;
     }
-    if(e.code==='Escape'){if(!stops.hidden)toggleStops(false);else if(hugging)toggleHug();else if(fireworks)toggleFireworks();return}
+    if(e.code==='Escape'){if(!stops.hidden)toggleStops(false);else if(kissing)toggleKiss();else if(hugging)toggleHug();else if(fireworks)toggleFireworks();return}
     if(e.target.closest('#sounds')&&(e.code==='Space'||e.code.startsWith('Arrow')))return;
     if(e.target===range&&e.code.startsWith('Arrow'))return;
     if(e.code==='Space'){
@@ -346,7 +342,7 @@ function update(dt){
    camera.rotation.set(pitch,angle,-off*.066,'YXZ');
  }else{
    following=pair.frame(camera,s,time,dt,look,pitch,cameraCut,
-    {holding:hold[couple],hugging,fireworks,front:view==='front',reduced:reduce.matches});
+    {holding:hold[couple],hugging,kissing,fireworks,bearing:fireworks?seaward(point(s)):0,walking:Math.abs(pace)>.06,front:view==='front',reduced:reduce.matches});
    angle=following.angle;
  }
  cameraCut=false;
@@ -382,7 +378,7 @@ async function boot(){
  await Promise.all([panoramas(uniforms),surfaces(uniforms),prepareFeatures()]);
  const shadows=sunShadows(renderer,scene,uniforms);
  const world=worldMaterial(uniforms);makeSky(skyline,uniforms);
- const show=harbourShow(skyline,point(showAt),uniforms.shellLight);
+ const show=harbourShow(skyline,uniforms.shellLight);
  const water=makeWater(scene,uniforms,renderer,camera,skyline);
  const facades=architecture(scene,world);
  const promenade=quayside(scene,world);
@@ -390,6 +386,7 @@ async function boot(){
  const details=avenue(scene,world,uniforms);
  const ships=traffic(skyline,world,uniforms,water);
  const models=await survey(scene,skyline,uniforms,(n,total)=>{$('loading').querySelector('small').textContent='載入海旁三維地圖　'+Math.round(n*100/total)+'%'});
+ const inset=shelteredView(skyline,models,$('harbourCam'));
  const pools=reflectingPools(scene,models,world,uniforms,renderer,camera);
  const height=groundSampler(models);
  pair=companions(scene,models,uniforms,couple);
@@ -406,16 +403,22 @@ async function boot(){
  resize();[look,pitch]=[targetLook,targetPitch]=framing();addEventListener('resize',resize);bind();
  function frame(now){
    if(halted)return;
-   let dt=last?Math.min(.095,(now-last)/1000):1/60;last=now;
-   update(dt);show(fireworks,dialog.open?0:dt,camera.aspect,canvas.height,reduce.matches);ships(time,camera.position);crowds(s,camera.position,time,following?.targets);cars(camera.position,time);cull(models,camera);
+   // The first rAF timestamp can precede the synchronous boot render.
+   // A negative step would briefly start a kiss even with the action off.
+   const dt=last?clamp((now-last)/1000,0,.095):1/60;last=now;
+   update(dt);
+   const origin=fireworks?point(s):null,bearing=fireworks?seaward(origin):0;
+   show(fireworks,dialog.open?0:dt,camera.aspect,canvas.height,reduce.matches,origin,bearing);
+   ships(time,camera.position);crowds(s,camera.position,time,following?.targets);cars(camera.position,time);cull(models,camera);
    facades(camera.position);promenade(camera.position);fixtures(camera.position);
    details(1378-camera.position.z);shadows(camera);
    renderer.info.reset();
    pools();water.render();clipSurvey(models);renderer.render(scene,camera);
+   const harbourCam=inset(renderer,fireworks,origin,bearing);
    if(tick++%8===0){
     const {memory,render}=renderer.info;
     window.__THREE_GAME_DIAGNOSTICS__={renderer:{calls:render.calls,triangles:render.triangles,geometries:memory.geometries,textures:memory.textures,programs:renderer.info.programs.length,dpr:renderer.getPixelRatio()},models:models.length,point:camera.position.toArray(),walk:s,view:[look,pitch],clock:time,mode,
-     profile:lite?'lite':compact?'mobile':'desktop',perspective:view,couple,holding:hold[couple],hugging,fireworks,grip:following?.hand,hug:following?.hug,party:following?.targets.map(a=>({hip:a.root.position.toArray(),thigh:a.legs[0].thigh.rotation.x,knee:a.legs[0].calf.rotation.x}))||[],
+     profile:lite?'lite':compact?'mobile':'desktop',perspective:view,couple,holding:hold[couple],hugging,kissing,kiss:following?.kiss,fireworks,harbourCam,grip:following?.hand,hug:following?.hug,party:following?.targets.map(a=>({hip:a.root.position.toArray(),thigh:a.legs[0].thigh.rotation.x,knee:a.legs[0].calf.rotation.x}))||[],
      cameraDistance:following?.span,stride:following?.activity,heading:following?.heading};
    }
    requestAnimationFrame(frame);

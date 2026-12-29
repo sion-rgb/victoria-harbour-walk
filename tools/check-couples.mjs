@@ -80,9 +80,18 @@ try{
  assert.equal(close.walk,first.walk);
  const distance=([a,b])=>Math.hypot(a.hip[0]-b.hip[0],a.hip[2]-b.hip[2]);
  assert.ok(Math.abs(distance(close.party)-.21)<.01&&distance(first.party)>.6);
+ const checkKiss=async on=>{
+   await page.waitForFunction(on=>{
+     const d=window.__THREE_GAME_DIAGNOSTICS__;
+     return d.kissing===on&&d.kiss===Number(on)&&d.hug===1;
+   },on);
+   assert.equal(new URL(page.url()).searchParams.get('kiss'),on?'1':null);
+   assert.equal(await page.locator('#kiss').getAttribute('aria-pressed'),String(on));
+ };
+ await action('kiss','k');await checkKiss(true);
  await action('fireworks','f');
  const show=await settled(0,1,true);
- assert.equal(show.mode,2);assert.notEqual(show.walk,first.walk);
+ assert.equal(show.mode,2);assert.equal(show.walk,first.walk);
  const nightTrack=await track();
  assert.notEqual(nightTrack,duskTrack);
  assert.equal(await page.locator('#music').getAttribute('aria-pressed'),'false');
@@ -90,13 +99,15 @@ try{
  await swap(2);
  const other=await settled(0,1,true);
  assert.ok(Math.abs(distance(other.party)-.21)<.01&&!other.holding);
+ await checkKiss(true);
+ await tap('#kiss');await checkKiss(false);
  await tap('#hug');await settled(0,0,true);
  await tap('#hands');await settled(1,0,true);
  await tap('#fireworks');
  const back=await settled(1,0,false);
  assert.equal(back.mode,first.mode);assert.equal(back.walk,first.walk);
  assert.deepEqual(back.view,first.view);assert.equal(await track(),duskTrack);
- console.log('PASS free hands, grip, independent choices, both embraces, show and return');
+ console.log('PASS free hands, grip, independent choices, both embraces and kisses, show and return');
  const series=[];
  for(let i=0;i<4;i++){
    await swap(1,'front',!phone);
@@ -125,6 +136,12 @@ try{
  assert.deepEqual(await sound(),music);
  if(music.available)assert.ok(music.pressed==='true'&&!music.error);
  else assert.ok(music.pressed==='false'&&music.error);
+ await tap('#fireworks');
+ await page.waitForFunction(s=>{
+   const d=window.__THREE_GAME_DIAGNOSTICS__;
+   return d.walk>s+.4&&d.fireworks&&d.stride>.7;
+ },moving.walk);
+ await tap('#fireworks');
  await tap('#hug');
  const pause=await settled(0,1,false);
  await tap('#fireworks');await settled(0,1,true);
@@ -154,9 +171,11 @@ try{
    assert.ok(clear,'controls overlap at '+width);
    await swap(1);await swap(2);
  }
- base.search='?v=43&view=front&stop=14&time=day&hands=0&hug=1&fireworks=1';
+ base.search='?v=44&view=front&stop=14&time=day&hands=0&kiss=1&fireworks=1';
  await open(2);
  assert.equal((await settled(0,1,true)).mode,2);
+ await checkKiss(true);
+ assert.equal(await page.locator('#name').textContent(),'天星碼頭');
  assert.equal(await track(),nightTrack);
  await tap('#fireworks');await tap('#hug');
  const pier=await settled(0,0,false);
