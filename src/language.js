@@ -1,5 +1,15 @@
 // Capture only static page copy. Dynamic controls redraw from the game state.
 const strings={
+ '漫步與導賞':'Walk and audio guide',
+ '自由行走':'Free walk',
+ '英文導賞':'Audio guide',
+ '按 G，WASD 移動，拖曳轉向':'G to start, WASD to move. Drag to turn.',
+ '拖動左下搖桿移動，滑動畫面轉向':'Move with the joystick. Swipe to turn.',
+ '返回導覽':'Guided walk',
+ '再按自由行走鍵。選站亦可直接回到導覽線。':'Tap the walking icon again or choose a stop to rejoin the route.',
+ '按耳機收聽沿途介紹，CC 可獨立開關中英字幕。按重播再聽本站。':'Tap the headphones to hear the English guide. CC toggles English and Chinese captions. Tap replay to hear this stop again.',
+ '自由行走只限已開放的海旁步道。請繞過欄杆及設施，行到平地才擁抱或接吻。':'Explore the marked waterfront paths. Walk around railings and street furniture. Find level ground to hug or kiss.',
+ '返回步道':'Reset position',
  "維港立體海濱，可拖曳環視和沿路步行":"3D harbour promenade. Drag to look around and walk along the waterfront.",
  "維港煙花":"Harbour fireworks",
  "維港漫步":"Harbour Walk",

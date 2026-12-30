@@ -1,3 +1,5 @@
+import {explore,joystick} from './explore.js';
+import {audioGuide} from './narrator.js';
 import {landmarks,tr} from './language.js';
 import * as T from 'three';
 import {survey,cull,clipSurvey} from './survey.js';
@@ -34,6 +36,10 @@ function seaward(p){
 }
 const angles=[...document.querySelectorAll('[data-view]')];
 function framing(){
+ if(roam){
+  if(fireworks)return [seaward(roam.p),view==='first'?.17:0];
+  return [roam.heading+(view==='front'?0:Math.PI),0];
+ }
  if(fireworks)return view==='first'?[seaward(point(s)),.17]:[view==='front'?Math.PI:0,0];
  if(view==='first')return framingAt(s,camera.aspect);
  if(view==='front')return [Math.PI,0];
@@ -61,6 +67,51 @@ uniforms.night.value=Number(mode===2);
 let s=firstStop[2],auto=false,time=0,manual=0,pace=0,look=0,pitch=0,targetLook=0,targetPitch=0;
 let chap=-1,drag=null,walkButton=null,keys=new Set(),seek=0,prev=0,prevView='',last=0,tick=0;
 const enterSoundscape=harbourAudio(mode);
+const guide=audioGuide(enterSoundscape.duck,showNote,()=>chap);
+let roam=null;
+const stick=joystick($('stick'),()=>{finishMoments();toggleStops(false);start()});
+function describeWalk(){
+ const active=!!roam;
+ document.body.classList.toggle('roaming',active);
+ $('roamStatus').hidden=!active;
+ $('free').setAttribute('aria-pressed',String(active));
+ $('freeText').textContent=active?tr('返回導覽','Guided walk'):tr('自由行走','Free walk');
+ $('free').title=$('freeText').textContent+' (G)';
+ if(active)status();
+}
+function status(){
+ const label=roam.returning?tr('返回導覽中…','Rejoining the path…'):roam.blocked?tr('前面有阻擋，試試轉向','Blocked · turn or step aside'):
+   roam.cell.stairs?tr('樓梯 · 慢行','Stairs · slow steps'):tr('搖桿 / WASD 移動','Joystick / WASD');
+ const el=$('roamStatus').firstElementChild;
+ if(el.textContent!==label)el.textContent=label;
+}
+function leaveWalk(){
+ s=roam.goal??roam.s;
+ roam=null;stopMotion();describeWalk();syncActions();updateRoute();home(true);
+}
+function toggleWalk(){
+ finishMoments();stopMotion();playState(false);toggleStops(false);start();
+ if(roam){
+  if(roam.returning){leaveWalk();return}
+  roam.back();status();return;
+ }
+ roam=explore(s,following?.heading);
+ if(!roam){showNote(tr('請先移到附近的平坦步道','Move to the path nearby first'));return}
+ describeWalk();syncActions();guided=false;
+ if(view==='first')cameraCut=true;
+ else{look=targetLook=following?.angle??framing()[0];cameraCut=true}
+}
+function stepFree(dt){
+ const key=k=>Number(keys.has(k));
+ const forward=stick.y+key('KeyW')+key('ArrowUp')-key('KeyS')-key('ArrowDown');
+ const side=stick.x+key('KeyD')-key('KeyA');
+ if((forward||side)&&hugging)finishMoments();
+ if(following?.hug>0){roam.step=0;pace=0;return}
+ roam.move(dt,forward,side,look);
+ pace=dt>0?roam.step/dt:0;
+ s=roam.s;status();updateRoute();
+ if(roam.done)leaveWalk();
+}
 const play=$('go'),dialog=$('help'),stops=$('stops'),spot=$('location'),range=$('seek');
 
 function icon(el,id){el.querySelector('use').setAttribute('href','#'+id)}
@@ -68,6 +119,7 @@ function label(el,t){el.setAttribute('aria-label',t);el.title=t}
 function start(){ $('hint').style.opacity='0' }
 function toggleStops(val){
   stops.hidden=!val;document.body.classList.toggle('picking',val);
+  if(val&&roam)stopMotion();
   if(val&&stops.children[chap])stops.children[chap].scrollIntoView({block:'nearest'});
   spot.setAttribute('aria-expanded',String(val));
 }
@@ -81,7 +133,7 @@ function playState(state){
  }
 }
 const stopName=i=>tr(trip[i][0],landmarks[i]);
-function updateRoute(){
+function updateRoute(jump=''){
  const local=trip.reduce((best,pt,i)=>Math.abs(pt[2]-s)<Math.abs(trip[best][2]-s)?i:best,0);
  if(chap!==local){
    for(const button of document.querySelectorAll('[data-place]'))button.setAttribute('aria-current',String(+button.dataset.place===local));
@@ -96,6 +148,7 @@ function updateRoute(){
    $('mapLink').textContent=tr('在 Google 地圖查看','Google Maps · ')+stopName(chap);
    Array.from(stops.children).forEach((e,j)=>e.setAttribute('aria-current',String(j===chap)));
  }
+ if(jump||Math.abs(s-trip[local][2])<=Math.min(9,local>0?(trip[local][2]-trip[local-1][2])*.43:9))guide.setPlace(local,jump);
  $('rail').style.setProperty('--pct',(s/length*100)+'%');
  range.value=s;range.setAttribute('aria-valuetext',Math.round(metres(s))+tr(' 米',' metres'));
  $('metres').textContent=Math.round(metres(s));
@@ -103,10 +156,12 @@ function updateRoute(){
  prev=s;
 }
 function goTo(next,reset=false) {
+  if(roam){roam=null;describeWalk();stopMotion();syncActions();reset=true}
   finishMoments();start();seek=pace=0;s=clamp(next,0,length);
-  playState(false);if(reset)home(true);updateRoute();
+  playState(false);if(reset)home(true);updateRoute(reset?'select':'seek');
 }
 function togglePlay(){
+ if(roam){if(!roam.returning)toggleWalk();return}
  finishMoments();start();if(s>=length){goTo(0,true);}
  pace=0;seek=0;playState(!auto);
  if(auto)enterSoundscape(mode);
@@ -129,7 +184,7 @@ function describeCouple(){
  label($('couple'),tr('換情侶，現時第 '+couple+' 對，切換至第 '+(3-couple)+' 對 (C)','Couple '+couple+', switch to couple '+(3-couple)+' (C)'));
 }
 function describeActions(){
- const held=hold[couple]&&!hugging;
+ const held=hold[couple]&&!hugging&&!roam?.cell.stairs;
  $('hands').setAttribute('aria-pressed',String(held));
  $('hands').title=held?tr('放手，並肩漫步 (H)','Let go of hands (H)'):tr('拖手同行 (H)','Hold hands (H)');
  $('hug').setAttribute('aria-pressed',String(hugging));
@@ -147,7 +202,7 @@ function syncActions(){
  describeActions();start();
  if(!location.protocol.startsWith('http'))return;
  const url=new URL(location.href);
- for(const [key,value] of [['couple',couple===2?'2':''],['hands',hold[couple]?'':'0'],
+ for(const [key,value] of [['walk',roam?'free':''],['couple',couple===2?'2':''],['hands',hold[couple]?'':'0'],
       ['hug',hugging?'1':''],['kiss',kissing?'1':''],['fireworks',fireworks?'1':'']]){
   if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);
  }
@@ -165,6 +220,10 @@ function setMode(index){
 }
 // Only the embrace pauses the walk. Fireworks have their own time and view.
 function setHug(on,kiss=false){
+ if(on&&(roam?.cell.stairs||roam?.returning||roam?.narrow>.04)){
+  showNote(tr('請到平坦步道再試','Find level ground first'));return;
+ }
+ if(on&&roam){stopMotion();roam.heading=look+(view==='front'?0:Math.PI)}
  if(on&&!hugging){
   resumeAfter=auto;stopMotion();playState(false);
   if(view==='first')switchView('front');
@@ -207,12 +266,20 @@ function switchView(next){
  project();home(true);
 }
 function stopMotion(){
+ stick.reset();
  keys.clear();drag=null;walkButton=null;manual=pace=seek=0;
 }
 function turn(x,y){
  guided=false;targetLook+=x;targetPitch=view==='first'?clamp(targetPitch+y,-1.13,1.254):clamp(targetPitch+y,-.67,.14);start();
 }
 function bind(){
+ $('free').onclick=toggleWalk;
+ $('resetWalk').onclick=()=>{
+  if(!roam)return;
+  finishMoments();stopMotion();
+  roam=explore(s)??roam;home(true);status();describeActions();
+ };
+ describeWalk();
  $('total').textContent=' / '+Math.round(metres(length));
  range.max=length;range.step=.1;
  for(let i=0;i<trip.length;i++){
@@ -238,8 +305,7 @@ function bind(){
  $('hands').onclick=toggleHands;$('hug').onclick=toggleHug;$('kiss').onclick=toggleKiss;
  $('fireworks').onclick=toggleFireworks;
  if(params.get('fireworks')==='1')toggleFireworks();
- if(params.get('kiss')==='1')toggleKiss();
- else if(params.get('hug')==='1')toggleHug();
+
  for(const b of angles){
    b.setAttribute('aria-pressed',String(b.dataset.view===view));
    b.onclick=()=>switchView(b.dataset.view);
@@ -252,7 +318,7 @@ function bind(){
   if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dialog.close()}});
  document.addEventListener('walklanguage',()=>{
    Array.from(stops.children).forEach((el,i)=>el.childNodes[1].data=stopName(i));
-   chap=-1;updateRoute();playState(auto);describeCouple();describeActions();
+   chap=-1;updateRoute();playState(auto);describeCouple();describeActions();describeWalk();
    $('coupleNote').hidden=true;
    if(document.fullscreenElement)label($('full'),tr('退出全螢幕','Exit full screen'));
  });
@@ -273,7 +339,7 @@ function bind(){
  });
  canvas.addEventListener('lostpointercapture',()=>{drag=null});
  canvas.addEventListener('wheel',e=>{
-   if(e.ctrlKey||dialog.open)return;
+   if(e.ctrlKey||dialog.open||roam)return;
    e.preventDefault();finishMoments();playState(false);start();
    seek=clamp(seek+e.deltaY*(e.deltaMode===1?.42:.011),-11,11);
  },{passive:false});
@@ -289,7 +355,7 @@ function bind(){
  }
  window.addEventListener('keydown',e=>{
     if(dialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
-    const action={KeyC:swapCouple,KeyH:toggleHands,KeyB:toggleHug,KeyK:toggleKiss,KeyF:toggleFireworks}[e.code];
+    const action={KeyG:toggleWalk,KeyC:swapCouple,KeyH:toggleHands,KeyB:toggleHug,KeyK:toggleKiss,KeyF:toggleFireworks}[e.code];
     if(action){
       if(!e.repeat)action();
       return;
@@ -298,11 +364,11 @@ function bind(){
       if(!e.repeat)switchView(angles[(angles.findIndex(b=>b.dataset.view===view)+1)%angles.length].dataset.view);
       return;
     }
-    if(e.code==='Escape'){if(!stops.hidden)toggleStops(false);else if(kissing)toggleKiss();else if(hugging)toggleHug();else if(fireworks)toggleFireworks();return}
+    if(e.code==='Escape'){if(!stops.hidden)toggleStops(false);else if(kissing)toggleKiss();else if(hugging)toggleHug();else if(fireworks)toggleFireworks();else if(roam)toggleWalk();return}
     if(e.target.closest('#sounds')&&(e.code==='Space'||e.code.startsWith('Arrow')))return;
-    if(e.target===range&&e.code.startsWith('Arrow'))return;
+    if(e.target===range&&e.code.startsWith('Arrow')||roam&&!stops.hidden)return;
     if(e.code==='Space'){
-      if(e.target.closest('button')&&e.target!==play&&e.target.matches(':focus-visible')&&e.target.closest('#stops,#jumps,#couple,#moments'))return;
+      if(e.target.closest('button')&&e.target!==play&&e.target.matches(':focus-visible')&&e.target.closest('#stops,#jumps,#couple,#moments,#extras,#language,#resetWalk'))return;
       e.preventDefault();if(!e.repeat)togglePlay();return;
     }
     if(!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))return;
@@ -315,15 +381,23 @@ function bind(){
  window.addEventListener('blur',stopMotion);
  document.addEventListener('visibilitychange',()=>{stopMotion();last=0});
  updateRoute();
+ if(params.get('walk')==='free')toggleWalk();
+ if(params.get('kiss')==='1')toggleKiss();
+ else if(params.get('hug')==='1')toggleHug();
 }
 function update(dt){
  if(dialog.open)return;
  const input=(a,b)=>keys.has(a)||keys.has(b)?1:0;
  const walk=clamp(manual+input('KeyW','ArrowUp')-input('KeyS','ArrowDown'),-1,1);
- const rot=input('KeyA','ArrowLeft')-input('KeyD','ArrowRight');
+ const rot=roam?Number(keys.has('ArrowLeft'))-Number(keys.has('ArrowRight')):input('KeyA','ArrowLeft')-input('KeyD','ArrowRight');
  if(rot)turn(dt*rot*1.15,0);
  const damp=1-Math.exp(-dt*10.5);
  // Finish the turn out of the embrace before taking the next step.
+ if(roam){
+  const stairs=roam.cell.stairs;
+  stepFree(dt);
+  if(stairs!==!!roam?.cell.stairs)describeActions();
+ }else{
  const moving=following?.hug>0?0:walk?walk*(view==='first'?2.54:1.84):auto?1.38:0;
  pace+=(moving-pace)*damp;
  if(Math.abs(pace)<.002)pace=0;
@@ -334,7 +408,8 @@ function update(dt){
    if((s===length&&inc>0)||(s===0&&inc<0))pace=seek=0;
    updateRoute();
  }
- if(guided)[targetLook,targetPitch]=framing();
+ }
+ if(guided&&!roam)[targetLook,targetPitch]=framing();
  const response=reduce.matches?1:drag?1-Math.exp(-dt*23):damp;
  look+=(targetLook-look)*response;pitch+=(targetPitch-pitch)*response;
  const t=reduce.matches?1:1-Math.exp(-dt*4.7);
@@ -345,13 +420,13 @@ function update(dt){
  if(view==='first'){
    if(following){pair.hide();following=null}
    const swing=reduce.matches?0:Math.min(Math.abs(pace),1);
-   const off=Math.sin(s*4.74)*.016*swing;
-   camera.position.copy(point(s));camera.position.x+=off;
-   camera.position.y+=1.695+Math.sin(s*9.48)*.014*swing;
+   const off=Math.sin((roam?.travel??s)*4.74)*.016*swing;
+   camera.position.copy(roam?.p??point(s));camera.position.x+=off;
+   camera.position.y+=1.695+Math.sin((roam?.travel??s)*9.48)*.014*swing;
    camera.rotation.set(pitch,angle,-off*.066,'YXZ');
  }else{
    following=pair.frame(camera,s,time,dt,look,pitch,cameraCut,
-    {holding:hold[couple],hugging,kissing,fireworks,bearing:fireworks?seaward(point(s)):0,walking:Math.abs(pace)>.06,front:view==='front',reduced:reduce.matches});
+    {roam,holding:hold[couple],hugging,kissing,fireworks,bearing:fireworks?seaward(roam?.p??point(s)):0,walking:Math.abs(pace)>.06,front:view==='front',reduced:reduce.matches});
    angle=following.angle;
  }
  cameraCut=false;
@@ -416,7 +491,8 @@ async function boot(){
    // A negative step would briefly start a kiss even with the action off.
    const dt=last?clamp((now-last)/1000,0,.095):1/60;last=now;
    update(dt);
-   const origin=fireworks?point(s):null,bearing=fireworks?seaward(origin):0;
+   guide.render();
+   const origin=fireworks?(roam?.p??point(s)):null,bearing=fireworks?seaward(origin):0;
    show(fireworks,dialog.open?0:dt,camera.aspect,canvas.height,reduce.matches,origin,bearing);
    ships(time,camera.position);crowds(s,camera.position,time,following?.targets);cars(camera.position,time);cull(models,camera);
    facades(camera.position);promenade(camera.position);fixtures(camera.position);
@@ -427,6 +503,7 @@ async function boot(){
    if(tick++%8===0){
     const {memory,render}=renderer.info;
     window.__THREE_GAME_DIAGNOSTICS__={renderer:{calls:render.calls,triangles:render.triangles,geometries:memory.geometries,textures:memory.textures,programs:renderer.info.programs.length,dpr:renderer.getPixelRatio()},models:models.length,point:camera.position.toArray(),walk:s,view:[look,pitch],clock:time,mode,
+     free:roam?{p:roam.p.toArray(),stairs:roam.cell.stairs,blocked:roam.blocked,travel:roam.travel,returning:roam.returning}:null,narration:guide.status(),
      profile:lite?'lite':compact?'mobile':'desktop',perspective:view,couple,holding:hold[couple],hugging,kissing,kiss:following?.kiss,fireworks,harbourCam,grip:following?.hand,hug:following?.hug,party:following?.targets.map(a=>({hip:a.root.position.toArray(),thigh:a.legs[0].thigh.rotation.x,knee:a.legs[0].calf.rotation.x}))||[],
      cameraDistance:following?.span,stride:following?.activity,heading:following?.heading};
    }

@@ -110,11 +110,12 @@ export function companions(scene,models,uniforms,initial=1){
   rig.visible=shadows.mesh.visible=false;prev=-100;activity=0;fresh=true;
  }
  function frame(camera,s,time,dt,offset,elevation,reset,actions={}){
-  const p=point(s),d=point(s+1.16).sub(point(s-1.16));
-  const step=s-prev,jump=reset||abs(step)>.85;
+  const {roam}=actions;
+  const p=roam?.p??point(s),d=point(s+1.16).sub(point(s-1.16));
+  const step=roam?roam.step:s-prev,jump=reset||abs(step)>.85;
   const {holding=true,hugging=false,kissing=false,fireworks=false,reduced=false}=actions;
   const move=(v,target,duration)=>fresh||reduced?Number(target):clamp(v+(target?1:-1)*dt/duration,0,1);
-  hold=move(hold,holding,.62);
+  hold=move(hold,holding&&!roam?.cell.stairs,.5);
   // Finish closing the embrace before leaning in. Retract in reverse order.
   hug=move(hug,hugging||(!fresh&&!reduced&&kiss>0),1.55);
   kiss=move(kiss,kissing&&hugging&&hug===1,kissing?.98:.68);
@@ -125,7 +126,8 @@ export function companions(scene,models,uniforms,initial=1){
   const hand=hold*(1-smoothstep(hug,0,.28));
   mat.uniforms.embrace.value=smoothstep(hug,.78,.97);
   const bearing=actions.bearing??PI/2;
-  const tangent=fireworks&&!actions.walking?bearing-(actions.front?0:PI):Math.atan2(d.x,d.z),stair=smoothstep(abs(d.y),.13,.68);
+  const tangent=fireworks&&!actions.walking&&(!roam||hugging)?bearing-(actions.front?0:PI):roam?.heading??Math.atan2(d.x,d.z);
+  const stair=roam?roam.narrow:smoothstep(abs(d.y),.13,.68);
   const change=(rate)=>jump?1:1-Math.exp(-dt*rate);
   theta+=wrap(tangent-theta)*change(11);
   follow+=wrap(theta-follow)*change(5.9);
@@ -149,8 +151,8 @@ export function companions(scene,models,uniforms,initial=1){
    const stride=lerp(1.33,.81,stair)*(girl?.974:1.025);
    const gait=phase/(girl?.974:1.025)+(girl?.315:0),cycle=gait*tau;
    const sway=.016*activity*sin(cycle);
-   const lane=side*lerp(.346-.039*stair,half*cos(angle),close)+sway;
-   const lead=lerp(girl?-.058:.039,side*half*sin(angle),close);
+   const lane=side*lerp(.346-(roam?.206:.039)*stair,half*cos(angle),close)+sway;
+   const lead=lerp((girl?-.058:.039)+(roam?side*.26*stair:0),side*half*sin(angle),close);
    const facing=theta-(side*PI*.5+angle)*turn,ax=cos(facing),az=sin(facing);
    const x=p.x+lane*X+lead*Z,z=p.z-lane*Z+lead*X;
    const base=world.level(x,z,p.y);
@@ -165,7 +167,7 @@ export function companions(scene,models,uniforms,initial=1){
     const lift=sin(PI*clamp((hug-(i?.46:.2))/.4,0,1));
     sample.lift+=lift*.062;
     const fx=x+advance*az+track*ax,fz=z+advance*ax-track*az;
-    const reference=point(s+advance+lead).y+ground-p.y;
+    const reference=roam?ground:point(s+advance+lead).y+ground-p.y;
     let y=world.level(fx,fz,reference);
     if(abs(y-reference)>.205)y=reference;
     if(girl)sample.roll+=.137*leanIn;
@@ -220,7 +222,8 @@ export function companions(scene,models,uniforms,initial=1){
   // The orbit follows the path tangent, independent of the first-person landmark framing.
   const narrow=1-smoothstep(camera.aspect,.5,1.19);
   const short=innerHeight<535;
-  const yaw=fireworks?bearing+offset-(actions.front?PI:0):follow+PI+offset;
+  const yaw=roam?offset:fireworks?bearing+offset-(actions.front?PI:0):follow+PI+offset;
+  if(roam)offset=wrap(yaw-follow-PI);
   const dist=lerp(3.12,3.96,narrow)+(short?.32:0);
   const h=fireworks?lerp(1.38,1.136,narrow)+.475*smoothstep(floor,5.4,7.4):lerp(.925,.63,narrow)-(short?.115:0)+close*.115+leanIn*lerp(.194,.277,narrow);
   focusY=lerp(focusY,floor+h,change(14));
@@ -232,7 +235,7 @@ export function companions(scene,models,uniforms,initial=1){
   const arm=v(sin(yaw)*cos(tilt),sin(tilt),cos(yaw)*cos(tilt));
   const limit=world.clearance(focus,focus.clone().addScaledVector(arm,zoom));
   clearance=Math.min(limit,lerp(clearance,limit,change(5)));
-  const span=Math.max(1.2,Math.min(zoom,clearance));
+  const span=Math.max(roam?.59:1.2,Math.min(zoom,clearance));
   camera.position.copy(focus).addScaledVector(arm,span);
   camera.rotation.set(-tilt,yaw,0,'YXZ');
   // A centred camera still sees the two lanes from different angles. Use

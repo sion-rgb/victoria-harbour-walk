@@ -1,0 +1,67 @@
+import {chromium,webkit} from 'playwright';
+import assert from 'node:assert/strict';
+const base=process.argv[2],mobile=process.argv.includes('--mobile'),safari=process.argv.includes('--webkit');
+const browser=safari?await webkit.launch({executablePath:process.env.WEBKIT_EXECUTABLE}):await chromium.launch({channel:'chrome'});
+try{
+ const p=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1430,height:850},hasTouch:mobile,isMobile:mobile,reducedMotion:'reduce'});
+ if(!mobile)await p.addInitScript(()=>Object.defineProperty(navigator,'maxTouchPoints',{get:()=>0}));
+ p.setDefaultTimeout(48000);
+ const errors=[],req=new Set();
+ p.on('pageerror',e=>errors.push(e.message));
+ p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url().slice(-40));
+ if(r.url().includes('/guide/stop-'))req.add(r.url().split('/').pop())});
+ const state=()=>p.evaluate(()=>window.__THREE_GAME_DIAGNOSTICS__);
+ const press=id=>mobile?p.locator(id).tap():p.locator(id).click();
+ const save=async name=>{if(process.env.PREVIEW_DIR)await p.screenshot({path:process.env.PREVIEW_DIR+'/'+(mobile?'phone':'desk')+name+'.png'})};
+ const link=new URL(base);
+ for(const [key,value] of new URLSearchParams('lang=en&view=pair&stop=9&time=dusk&walk=free'))link.searchParams.set(key,value);
+ await p.goto(link.href,{timeout:120000});
+ await p.locator('#loading').waitFor({state:'hidden',timeout:85000});
+ const d=await state();
+ assert.ok(d.free);assert.equal(req.size,0);
+ console.log('Free walk',d.profile,d.free.p.map(x=>x.toFixed(2)),d.perspective);
+ await press(safari?'#cc':'#voice');
+ await p.locator('#captions').waitFor({state:'visible'});
+ await save('Guide');
+ await p.waitForFunction(()=>window.__THREE_GAME_DIAGNOSTICS__.narration.line===1);
+ assert.match(await p.locator('#captionZH').innerText(),/手印/);
+ if(!safari)assert.ok((await state()).narration.playing,'audio playing');
+ await press('#repeat');await p.waitForFunction(()=>window.__THREE_GAME_DIAGNOSTICS__.narration.line===0);
+ await press(safari?'#cc':'#voice');assert.ok(await p.locator('#captions').isHidden());
+ console.log('PASS bilingual cues and replay',safari?'caption only':'English audio');
+ if(mobile){
+  const pad=await p.locator('#stick').boundingBox(),x=pad.x+pad.width/2,y=pad.y+pad.height/2;
+  await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+32,y);
+  await p.waitForFunction(()=>window.__THREE_GAME_DIAGNOSTICS__.free.travel>.6);
+  await p.mouse.up();
+ }else{
+  await p.keyboard.down('d');
+  await p.waitForFunction(()=>window.__THREE_GAME_DIAGNOSTICS__.free.travel>.65);
+  await p.keyboard.up('d');
+ }
+ const side=await state();
+ assert.ok(Math.abs(side.free.p[0]-d.free.p[0])>.43,'walked sideways');
+ await press('#couple');
+ await press('#kiss');
+ await p.waitForFunction(()=>window.__THREE_GAME_DIAGNOSTICS__.kiss===1);
+ assert.ok((await state()).free);
+ await press('#hug');await press('#fireworks');
+ await p.waitForFunction(()=>window.__THREE_GAME_DIAGNOSTICS__.fireworks);
+ await save('Walk');
+ await press('#free');await p.waitForFunction(()=>!window.__THREE_GAME_DIAGNOSTICS__.free);
+ assert.ok((await state()).fireworks);
+ await press('#fireworks');await press('#language');
+ console.log('PASS sideways movement, couple swap, kiss, fireworks, guided return');
+ await p.locator('#seek').evaluate(x=>{x.value=1373;x.dispatchEvent(new Event('input'))});
+ await press('#free');
+ await p.waitForFunction(()=>window.__THREE_GAME_DIAGNOSTICS__.free?.stairs);
+ await press('#kiss');assert.equal(await p.locator('#kiss').getAttribute('aria-pressed'),'false');
+ await save('Stairs');
+ await press('#location');await press('#stops button:nth-child(15)');
+ await p.waitForFunction(()=>!window.__THREE_GAME_DIAGNOSTICS__.free);
+ await press('#free');await p.waitForFunction(()=>window.__THREE_GAME_DIAGNOSTICS__.free);
+ await press('#resetWalk');await press('#cc');await save('Pier');
+ assert.equal(await p.locator('#name').textContent(),'碼頭入口');
+ assert.deepEqual(errors,[]);
+ console.log('PASS stair restrictions, exit by station, pier reset and CC. Audio files loaded:',req.size);
+}finally{await browser.close()}

@@ -1,8 +1,8 @@
-# 維港漫步 · 尖東海旁與天星碼頭 V4.5
+# 維港漫步 · 尖東海旁與天星碼頭 V4.6
 
 [English version](https://sion-rgb.github.io/victoria-harbour-walk/?lang=en) · [繁體中文版](https://sion-rgb.github.io/victoria-harbour-walk/)
 
-Use **EN** or **中** in the top bar to switch languages without restarting the walk. Choose any of the 15 stops at the bottom left. Hold W or S to walk and drag to look around. Tap the question mark for the full guide.
+Use **EN** or **中** in the top bar to switch languages without restarting the walk. Choose any of the 15 stops at the bottom left. Hold W or S to walk and drag to look around. Choose [Free walk](https://sion-rgb.github.io/victoria-harbour-walk/?lang=en&walk=free&stop=9&time=dusk) for WASD or thumbstick control. Tap **Audio guide** to hear the English introduction at each stop. **CC** shows the English and Traditional Chinese captions together, even with the narration off.
 
 按右上角「EN」或「中」即可切換語言，位置、動作、時段和配樂維持不變。分享英文版時，網址加入 `lang=en`。舊連結預設繁體中文。
 
@@ -10,7 +10,7 @@ Use **EN** or **中** in the top bar to switch languages without restarting the 
 
 網上版會按裝置分批載入模型，開始播放時才下載所選配樂。手機採用較小的貼圖和繪圖緩衝區。若頁面曾經意外關閉，可在網址加上 `lite=1`，以較低解像度顯示並停用近距離貼圖升級。開啟期間只在目前分頁暫存載入時間，若上次啟動被中斷，短時間內再次載入會嘗試使用省記憶體模式。
 
-**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V4.5.html`。Three.js、地圖模型、相片、材質和三首配樂都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
+**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V4.6.html`。Three.js、地圖模型、相片、材質、三首配樂和 15 段旁白都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
 
 [天星碼頭雙人同行](https://sion-rgb.github.io/victoria-harbour-walk/?view=pair&stop=14)　·　[正面看兩人漫步星光大道](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=9&time=dusk)　·　[由尖東開始夜遊](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=1)　·　[在九龍香格里拉看車流](https://sion-rgb.github.io/victoria-harbour-walk/?view=first&time=night&stop=4)　·　[星光大道夜景](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=9)
 
@@ -42,9 +42,14 @@ V4.4 沿碼頭的轉角補上雙層窗格、氣窗、遮簷和防撞柱，入口
 
 鬆開擁抱後，原本正在自動漫步的角色會繼續行走。前進、後退或選站也可離開擁抱。網址加上 `hands=0`、`hug=1`、`kiss=1` 或 `fireworks=1` 可指定開場動作。煙花為即時三維模擬。播放中的配樂會切換到夜間樂曲，靜音時會保持安靜。
 
-## 自由行走規劃
+## 自由行走和英文導賞
 
-[查看 15 站分區圖、行走界線和測試計劃](docs/free-walk.md)。本版仍沿導覽線行走，自由行走建議由星光大道至香港藝術館一段開始試行。
+[從尖東開始](https://sion-rgb.github.io/victoria-harbour-walk/?walk=free&stop=1) · [黃昏漫步星光大道](https://sion-rgb.github.io/victoria-harbour-walk/?walk=free&stop=9&time=dusk) · [查看路線圖和步行界線](docs/free-walk.md)
+
+- 按「自由行走」或 G 離開導覽線，使用 WASD 或左下角搖桿移動，拖曳轉向。按「返回步道」可重設位置，按「返回導覽」或 G 會沿步道走回導覽線。選站會直接回到該站的導覽模式。
+- 由尖東到碼頭入口均可在已開放的步道內移動。樓梯上兩人會先鬆手，回到平地後恢復選擇。海面、水池、車道、建築室內、觀景台下層廣場及碼頭閘內不開放。
+- 按耳機「英文導賞」收聽本站，之後每次走近新站就會接續播放。按 CC 可獨立開關雙語字幕，按回轉箭嘴重播。聲音需要玩家主動開啟。[導賞文字和資料來源](docs/guide.md)
+- 網址加上 `walk=free` 可直接進入自由行走。未指定模式時仍沿導覽線開始。
 
 ## 雙人同行
 
@@ -105,6 +110,19 @@ npm.cmd run build
 
 離線版輸出為 `dist/Victoria-Harbour.html`。這個檔案可單獨複製及改名。已安裝 Chrome 時可執行 `npm.cmd test`，以 Playwright 檢查離線啟動、步行、15 個地點、光線及模擬觸控。`node tools/check-pair.mjs` 檢查雙人步行、視角切換、各站落腳位置和手機操作。啟動本機網頁後，`node tools/check-couples.mjs <網址>` 檢查兩對角色的切換、拖手、擁抱、接吻、原地煙花、直達連結和繪圖資源，加入 `--webkit` 可模擬手機觸控。`node tools/check-audio.mjs` 會核對三首配樂的檔案雜湊、循環長度、切換與靜音，以及音樂和海浪聲的實際輸出。`node tools/check-horizon.mjs` 會檢查尖東日景、黃昏及星光大道夜景有否出現大片空白或水平拉線。`node tools/check-night.mjs` 以固定鏡頭檢查夜景連結、陸上車流和行人有否移動。另可用 `node check-route.mjs` 檢查手工補建的欄杆等物件有否與步線相交。
 
+### 步道和導賞檢查
+
+修改地面、沿路設施或步線後，先用 `node tools/bake-path.mjs` 重建 `src/footways.bin`，再用 `node tools/check-footways.mjs` 檢查連通性、邊界與返回路徑。完成建置及啟動本機網站後，執行以下檢查。將網址換成本機實際位址。
+
+```sh
+node tools/check-language.mjs http://127.0.0.1:8000/
+node tools/check-explore.mjs http://127.0.0.1:8000/
+node tools/check-explore.mjs http://127.0.0.1:8000/ --mobile
+node tools/check-guide.mjs http://127.0.0.1:8000/
+```
+
+`check-explore.mjs` 另支援 `--mobile --webkit` 測試觸控及純字幕。音檔播放與兩站交接由 Chrome 的 `check-guide.mjs` 檢查。
+
 ### 海旁模型
 
 `tools/bob/` 內七個 Bob 1.3.3 檔案定義 105 件可重用組件。`tools/bob-frontages.mjs` 從 12 組建築資料取出不同樓層的臨海輪廓。修改後執行 `node tools/pack-harbour.mjs` 檢查各組件的密合度並重建 `src/harbour.bin`，再建置網頁。已編譯的模型隨專案附上，瀏覽器毋須安裝 Bob。池邊位置在 `src/basins.js`，`node check-route.mjs` 亦會核對兩條步線和水池中間的通道。
@@ -115,7 +133,7 @@ npm.cmd run build
 
 ### 建置網上版
 
-執行 `npm.cmd run build:site` 會建立網上版入口 `index.html` 及 `mobile/` 資源包。發布時須保留同一目錄下的 `src/land/`、`src/music/`、`src/*.jpg` 和 `src/sky.hdr`。網上版經 HTTP 或 HTTPS 開啟。從本機伺服器預覽時，可執行 `node tools/check-mobile.mjs http://127.0.0.1:8000/` 檢查手機版連結、轉屏、15 站及載入失敗後重試。測試使用 Playwright WebKit，亦可指定 `WEBKIT_EXECUTABLE` 或加上 `--chrome`。模擬測試不涵蓋實機的記憶體限制。
+執行 `npm.cmd run build:site` 會建立網上版入口 `index.html` 及 `mobile/` 資源包。發布時須保留同一目錄下的 `src/land/`、`src/music/`、`src/guide/`、`src/*.jpg` 和 `src/sky.hdr`。網上版經 HTTP 或 HTTPS 開啟。從本機伺服器預覽時，可執行 `node tools/check-mobile.mjs http://127.0.0.1:8000/` 檢查手機版連結、轉屏、15 站及載入失敗後重試。測試使用 Playwright WebKit，亦可指定 `WEBKIT_EXECUTABLE` 或加上 `--chrome`。模擬測試不涵蓋實機的記憶體限制。
 
 - `tools/mobile-assets.mjs` 預先縮小材質，並從大型街道圖層剔除步道顯示範圍外的遠處設施。189 組地圖模型以二進位檔案分批讀取。`src/assets.js` 負責裝置設定及重試。
 - `src/route.js` 定義步線和鏡頭，座標依香港 1980 方格網，東距減 835000，北距減 817000，高程採主水平基準，以米為單位。

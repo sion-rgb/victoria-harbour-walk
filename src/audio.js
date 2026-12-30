@@ -44,6 +44,7 @@ export function harbourAudio(initialMode){
  const mixer=$('mixer'),mix=$('mix'),error=$('soundError');
  const music={id:'music',label:'配樂',volume:50,on:false};
  const waves={id:'sound',label:'海浪聲',volume:55,on:false};
+ let ducked=false;
  let mode=initialMode,chosen=false,ac,decoding=false,active,retiring,idleTimer;
  const title=()=>tr(titles[mode],['Day · Sea Breeze','Dusk · Ferry Afterglow','Night · Neon Reflections'][mode]);
  const soundName=channel=>tr(channel.label,channel===music?'music':'waves');
@@ -140,7 +141,7 @@ export function harbourAudio(initialMode){
     channel.bus.connect(ac.destination);
     if(channel===waves)createWaves(ac,channel.bus);
    }
-   ramp(channel.bus.gain,level/100*(channel===waves?.5:1),ac.currentTime,.09);
+   ramp(channel.bus.gain,level/100*(channel===waves?.5:1)*(ducked?.27:1),ac.currentTime,.09);
    if(channel===music){
     if(channel.on)switchTrack();
     else stopMusic();
@@ -172,7 +173,7 @@ export function harbourAudio(initialMode){
  });
  document.addEventListener('visibilitychange',syncContext);
  $('trackName').textContent=title();
- return function enter(index,autoplay=true){
+ function enter(index,autoplay=true){
   mode=index;
   $('trackName').textContent=title();
   updateControls(music);
@@ -184,5 +185,14 @@ export function harbourAudio(initialMode){
    syncContext();
    switchTrack();
   }
+ }
+ enter.duck=on=>{
+  if(on===ducked)return;
+  ducked=on;
+  for(const ch of [music,waves])if(ch.on&&ch.bus){
+   const gain=ch.volume/100*(ch===waves?.5:1);
+   ramp(ch.bus.gain,gain*(on?.27:1),ac.currentTime,on?.15:.45);
+  }
  };
+ return enter;
 }
