@@ -1,5 +1,7 @@
 // Capture only static page copy. Dynamic controls redraw from the game state.
 const strings={
+ '語音導賞':'Audio guide',
+ '按地圖選粵語或英文及字幕語言。按耳機收聽，CC 開關字幕，回轉箭嘴重播。':'Choose Cantonese, English and caption languages on the map. Tap headphones to listen, CC for captions or replay to hear the stop again.',
  '漫步與導賞':'Walk and audio guide',
  '自由行走':'Free walk',
  '英文導賞':'Audio guide',

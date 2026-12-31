@@ -7,7 +7,7 @@ const {outputFiles}=await build({stdin:{contents:`
  export * from './src/route.js';
  export {outline,museum} from './src/basins.js';
 `,resolveDir:process.cwd()},bundle:true,write:false,plugins:[{name:'headless-grid',setup(b){
- b.onLoad({filter:/[\\/]assets\.js$/},()=>({contents:'export const compact=false'}));
+ b.onLoad({filter:/[\\/]assets\.js$/},()=>({contents:'export const compact=false,lite=false'}));
 }}],platform:'node',target:'node20',format:'cjs',loader:{'.bin':'binary'}});
 const mod={exports:{}};
 new Function('module','require',outputFiles[0].text)(mod,require);

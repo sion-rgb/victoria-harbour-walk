@@ -1,8 +1,14 @@
-# 維港漫步 · 尖東海旁與天星碼頭 V4.6
+# 維港漫步 · 尖東海旁與天星碼頭 V5
+
+[新版操作、實測與限制](docs/v5.md)　·　[自由行走範圍](docs/free-walk.md)　·　[雙語導賞與資料來源](docs/guide.md)
+
+開場保留天星碼頭。右上角地圖可選「香港導賞」「浪漫漫步」「自由探索」或「由尖東開始」，亦可選擇粵語、英文、字幕語言及畫質。相機按鈕可調節視野、俯仰角、時段及曝光，並儲存橫幅、直幅或方形圖片。
+
+[從尖東出發 · 粵語及雙語字幕](https://sion-rgb.github.io/victoria-harbour-walk/?stop=1&view=first&voice=yue&cc=both)　·　[天星碼頭黃昏 · 雙人同行](https://sion-rgb.github.io/victoria-harbour-walk/?stop=14&view=pair&time=dusk)　·　[星光大道夜景 · 自由探索](https://sion-rgb.github.io/victoria-harbour-walk/?stop=9&time=night&walk=free)
 
 [English version](https://sion-rgb.github.io/victoria-harbour-walk/?lang=en) · [繁體中文版](https://sion-rgb.github.io/victoria-harbour-walk/)
 
-Use **EN** or **中** in the top bar to switch languages without restarting the walk. Choose any of the 15 stops at the bottom left. Hold W or S to walk and drag to look around. Choose [Free walk](https://sion-rgb.github.io/victoria-harbour-walk/?lang=en&walk=free&stop=9&time=dusk) for WASD or thumbstick control. Tap **Audio guide** to hear the English introduction at each stop. **CC** shows the English and Traditional Chinese captions together, even with the narration off.
+Use **EN** or **中** in the top bar to switch languages without restarting the walk. Choose any of the 15 stops at the bottom left. Hold W or S to walk and drag to look around. Choose [Free walk](https://sion-rgb.github.io/victoria-harbour-walk/?lang=en&walk=free&stop=9&time=dusk) for WASD or thumbstick control. Open the map to choose the tour, a romantic walk or free exploration. Pick Cantonese or English narration, then choose Chinese, English or bilingual captions. **CC** also works without audio. Use the camera to frame and save a PNG.
 
 按右上角「EN」或「中」即可切換語言，位置、動作、時段和配樂維持不變。分享英文版時，網址加入 `lang=en`。舊連結預設繁體中文。
 
@@ -10,7 +16,7 @@ Use **EN** or **中** in the top bar to switch languages without restarting the 
 
 網上版會按裝置分批載入模型，開始播放時才下載所選配樂。手機採用較小的貼圖和繪圖緩衝區。若頁面曾經意外關閉，可在網址加上 `lite=1`，以較低解像度顯示並停用近距離貼圖升級。開啟期間只在目前分頁暫存載入時間，若上次啟動被中斷，短時間內再次載入會嘗試使用省記憶體模式。
 
-**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V4.6.html`。Three.js、地圖模型、相片、材質、三首配樂和 15 段旁白都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
+**桌面離線版**　用支援 WebGL 2 的桌面版 Chrome 或 Edge 開啟 `Victoria-Harbour-V5.html`。Three.js、地圖模型、相片、材質、三首配樂和兩種語言共 30 段旁白都在同一個檔案內，可離線漫步。自行點選 Google 地圖、街景或授權連結時才需要網絡。首次開啟需要少許時間解碼。
 
 [天星碼頭雙人同行](https://sion-rgb.github.io/victoria-harbour-walk/?view=pair&stop=14)　·　[正面看兩人漫步星光大道](https://sion-rgb.github.io/victoria-harbour-walk/?view=front&stop=9&time=dusk)　·　[由尖東開始夜遊](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=1)　·　[在九龍香格里拉看車流](https://sion-rgb.github.io/victoria-harbour-walk/?view=first&time=night&stop=4)　·　[星光大道夜景](https://sion-rgb.github.io/victoria-harbour-walk/?time=night&stop=9)
 
@@ -42,13 +48,13 @@ V4.4 沿碼頭的轉角補上雙層窗格、氣窗、遮簷和防撞柱，入口
 
 鬆開擁抱後，原本正在自動漫步的角色會繼續行走。前進、後退或選站也可離開擁抱。網址加上 `hands=0`、`hug=1`、`kiss=1` 或 `fireworks=1` 可指定開場動作。煙花為即時三維模擬。播放中的配樂會切換到夜間樂曲，靜音時會保持安靜。
 
-## 自由行走和英文導賞
+## 自由行走和雙語導賞
 
 [從尖東開始](https://sion-rgb.github.io/victoria-harbour-walk/?walk=free&stop=1) · [黃昏漫步星光大道](https://sion-rgb.github.io/victoria-harbour-walk/?walk=free&stop=9&time=dusk) · [查看路線圖和步行界線](docs/free-walk.md)
 
 - 按「自由行走」或 G 離開導覽線，使用 WASD 或左下角搖桿移動，拖曳轉向。按「返回步道」可重設位置，按「返回導覽」或 G 會沿步道走回導覽線。選站會直接回到該站的導覽模式。
 - 由尖東到碼頭入口均可在已開放的步道內移動。樓梯上兩人會先鬆手，回到平地後恢復選擇。海面、水池、車道、建築室內、觀景台下層廣場及碼頭閘內不開放。
-- 按耳機「英文導賞」收聽本站，之後每次走近新站就會接續播放。按 CC 可獨立開關雙語字幕，按回轉箭嘴重播。聲音需要玩家主動開啟。[導賞文字和資料來源](docs/guide.md)
+- 按地圖選「粵語」或「英文」，再按「收聽本站」。亦可按耳機收聽本站，之後每次走近新站就會接續播放。按 CC 可獨立開關已選字幕，按回轉箭嘴重播。聲音需要玩家主動開啟。[導賞文字和資料來源](docs/guide.md)
 - 網址加上 `walk=free` 可直接進入自由行走。未指定模式時仍沿導覽線開始。
 
 ## 雙人同行
@@ -119,13 +125,16 @@ node tools/check-language.mjs http://127.0.0.1:8000/
 node tools/check-explore.mjs http://127.0.0.1:8000/
 node tools/check-explore.mjs http://127.0.0.1:8000/ --mobile
 node tools/check-guide.mjs http://127.0.0.1:8000/
+node tools/check-v5.mjs http://127.0.0.1:8000/
+node tools/check-v5.mjs http://127.0.0.1:8000/ --phone
+node tools/check-stream.mjs http://127.0.0.1:8000/
 ```
 
 `check-explore.mjs` 另支援 `--mobile --webkit` 測試觸控及純字幕。音檔播放與兩站交接由 Chrome 的 `check-guide.mjs` 檢查。
 
 ### 海旁模型
 
-`tools/bob/` 內七個 Bob 1.3.3 檔案定義 105 件可重用組件。`tools/bob-frontages.mjs` 從 12 組建築資料取出不同樓層的臨海輪廓。修改後執行 `node tools/pack-harbour.mjs` 檢查各組件的密合度並重建 `src/harbour.bin`，再建置網頁。已編譯的模型隨專案附上，瀏覽器毋須安裝 Bob。池邊位置在 `src/basins.js`，`node check-route.mjs` 亦會核對兩條步線和水池中間的通道。
+`tools/bob/` 內八個 Bob 1.3.3 檔案定義 114 件可重用組件。`tools/bob-frontages.mjs` 從 12 組建築資料取出不同樓層的臨海輪廓。修改後執行 `node tools/pack-harbour.mjs` 檢查各組件的密合度並重建 `src/harbour.bin`，再建置網頁。已編譯的模型隨專案附上，瀏覽器毋須安裝 Bob。池邊位置在 `src/basins.js`，`node check-route.mjs` 亦會核對兩條步線和水池中間的通道。
 
 ### 男角頭模
 

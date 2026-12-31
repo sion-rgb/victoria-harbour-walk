@@ -118,7 +118,8 @@ try{
  // Nearby landmark textures can finish loading during the first exchange.
  for(const [i,x] of series.at(-1).entries())assert.ok(x<=series[1][i]+1,'growing resource count '+i);
  await tap('[data-view=first]');await wait(2,'first');
- const hidden=await swap(1,'first');
+ assert.ok(await page.locator('#couple').isHidden());
+ const hidden=await swap(1,'first',true);
  assert.equal(hidden.walk,first.walk);
  await tap('[data-view=pair]');await wait(1,'pair');
  await tap('[data-mode="2"]');

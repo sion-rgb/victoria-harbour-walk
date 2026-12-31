@@ -171,10 +171,14 @@ export function shelteredView(skyline,models,panel){
  const ray=new T.Raycaster(),source=new T.Vector3(),last=new T.Vector3(Infinity,0,0);
  const hits=[],obstacles=[];
  const look=new T.Vector3(),size=new T.Vector2();
- let blocked=false;
- for(const {group,meta} of models){
+ let blocked=false,version=-1;
+ function refresh(){
+ obstacles.length=0;version=models.revision;
+ for(const {group,meta,resident} of models){
+  if(!resident)continue;
   if(!/^[BIT]/.test(meta.id))continue;
   group.traverse(o=>{if(o.isMesh)obstacles.push(o)});
+ }
  }
  function test(origin,bearing){
   let covered=0;
@@ -189,7 +193,8 @@ export function shelteredView(skyline,models,panel){
  }
  return (renderer,enabled,origin,bearing)=>{
   if(!enabled){panel.hidden=true;return false}
-  if(last.distanceToSquared(origin)>.95){
+  if(version!==models.revision||last.distanceToSquared(origin)>.95){
+   if(version!==models.revision)refresh();
    source.copy(origin);source.y+=1.65;
    blocked=test(source,bearing);
    last.copy(origin);

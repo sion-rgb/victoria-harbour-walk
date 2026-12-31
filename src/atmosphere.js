@@ -1,8 +1,10 @@
+import {response} from './finish.js';
+import {quality} from './quality.js';
 import * as T from 'three';
 import {horizon} from './horizon.js';
 import {V} from './kit.js';
 import {compact,lite,phoneAssets,photo,binary,land} from './assets.js';
-export const common=`
+export const common=response+`
 uniform float clock,day,night;
 uniform sampler2D noiseMap;
 vec3 period(vec3 dusk,vec3 noon,vec3 late){return dusk*(1.-day-night)+noon*day+late*night;}
@@ -159,14 +161,15 @@ export function makeSky(scene,uniforms) {
     float clear=smoothstep(.064,.119,h)*blue;
     float haze=smoothstep(.108,.192,h)*smoothstep(.59,.81,min(dn.r,dn.g));
     dn=mix(dn,air,max(max(clear,haze),smoothstep(.062,.218,h)*smoothstep(.85,.958,mapA)));
-    dn=mix(dn,vec3(.783,.853,.911),.155*(1.-smoothstep(.145,.43,h)));
+    dn=mix(dn,vec3(.783,.853,.911),.109*(1.-smoothstep(.145,.43,h)));
+    nt+=smoothstep(.37,.91,max(nt.r,max(nt.b,nt.g)))*nt*vec3(.152,.123,.096);
     ev=pow(ev,vec3(.957,.965,.985));
     ev+=vec3(.121,.044,.014)*exp(-6.*abs(u-.931))*smoothstep(.01,.145,h);
     float waterline=smoothstep(-.022,-.003,h);
     vec3 photo=period(mix(mix(col,air,coverE),ev,maskE),mix(mix(col,air,coverD),dn,maskD),mix(mix(col,air,coverN),nt,maskN));
     col=mix(col,photo,waterline);
     col+=(hash21(gl_FragCoord.xy)-.5)/245.;
-    gl_FragColor=vec4(col,1.);
+    gl_FragColor=vec4(vhGrade(col,day,night),1.);
   }`
  }));
  sky.renderOrder=-100;sky.frustumCulled=false;sky.name='Sky';scene.add(sky);
@@ -176,20 +179,22 @@ export function makeWater(scene,uniforms,renderer,camera,skyline) {
  const mirror=new T.PerspectiveCamera(),projector=new T.Matrix4();
  const target=new T.WebGLRenderTarget(768,512,{depthBuffer:true});
  const shore=Array.from({length:4},()=>new T.Vector4());
- Object.assign(uniforms,{mirrorMap:{value:target.texture},projector:{value:projector},wakes:{value:shore}});
+ Object.assign(uniforms,{waterTier:{value:quality.tier},mirrorMap:{value:target.texture},projector:{value:projector},wakes:{value:shore}});
  const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
   vertexShader:`varying vec3 pos; varying vec4 proj;uniform mat4 projector;
     void main(){pos=(modelMatrix*vec4(position,1.)).xyz;proj=projector*vec4(pos,1.);
     gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
   fragmentShader:common+`
   varying vec3 pos; varying vec4 proj;
+  uniform float waterTier;
   uniform sampler2D mirrorMap;
   uniform vec4 wakes[4];
   vec3 wave(vec2 p){
-    vec2 s=p*.0105;
+    vec2 s=mat2(.96,-.28,.28,.96)*p*.0105;
     float t=clock*.008;
     vec3 w=(texture2D(noiseMap,s*vec2(.63,1.34)+vec2(.27*t,t)).rbg-.5)*.45;
     w+=(texture2D(noiseMap,s*vec2(1.15,3.14)-vec2(.53*t,1.8*t)).rgb-.5)*.44;
+    if(waterTier<.5)return w;
     w+=(texture2D(noiseMap,s*vec2(3.5,6.23)+vec2(1.2*t,3.35*t)).grb-.5)*.36;
     w+=(texture2D(noiseMap,s*vec2(6.8,15.8)-vec2(2.*t,4.17*t)).bgr-.5)*.2;
     return w;
@@ -202,6 +207,7 @@ export function makeWater(scene,uniforms,renderer,camera,skyline) {
    vec3 w=wave(pos.xz);
    float farFade=1.-smoothstep(101.,1490.,dist);
    vec2 noise=w.xy*.8+vec2(w.z*.16,w.z*.35);
+   noise*=mix(.42,1.,1.-smoothstep(45.,700.,dist));
    vec2 offset=noise*vec2(.022,.119)*(.36+.64*farFade);
    float roll=sin(1.32*pos.x+pos.z*.92+clock*1.19+w.y*3.)*(1.-smoothstep(37.,140.,dist));
    offset.y+=.009*roll*farFade;
@@ -210,7 +216,7 @@ export function makeWater(scene,uniforms,renderer,camera,skyline) {
    uv.y=min(uv.y,screen.y+abs(v.y)*.68-.001);
    vec3 reflection=texture2D(mirrorMap,uv).rgb;
    vec2 smear=vec2(.0011,.0032)*farFade;
-   reflection=.358*reflection+.185*texture2D(mirrorMap,uv-smear).rgb+.184*texture2D(mirrorMap,uv+smear).rgb
+   if(waterTier>.5)reflection=.358*reflection+.185*texture2D(mirrorMap,uv-smear).rgb+.184*texture2D(mirrorMap,uv+smear).rgb
      +.169*texture2D(mirrorMap,uv+vec2(w.y*.009,.006*roll)).rgb+.104*texture2D(mirrorMap,screen).rgb;
    float crest=clamp(.55+w.x*.53+w.y*.41+.077*roll,0.,1.);
    vec3 deep=period(vec3(.025,.089,.147),vec3(.076,.301,.368),vec3(.008,.024,.046));
@@ -220,7 +226,14 @@ export function makeWater(scene,uniforms,renderer,camera,skyline) {
    c+=period(vec3(.046,.071,.109),vec3(.073,.096,.116),vec3(.018,.028,.079))*crest;
    float shine=pow(max(.0,crest),5.);
    float cityLine=smoothstep(.38,.89,max(reflection.r,max(reflection.g,reflection.b)));
-   c+=cityLine*reflection*(crest*.54+shine*.39)*(1.-day*.81);
+   c+=cityLine*reflection*(crest*.52+shine*.38)*(1.-day*.81);
+   if(waterTier>1.5){
+     float swell=sin(pos.x*2.3+pos.z*.7+clock*1.7+w.y*3.);
+     vec2 glint=vec2(0.,(.009+.017*w.x)*swell*farFade);
+     vec3 lamps=texture2D(mirrorMap,uv+glint).rgb;
+     c+=max(lamps-.46,0.)*pow(crest,3.)*(.3+.68*night);
+   }
+   c+=vec3(.15,.24,.27)*max(0.,w.x*w.y)*farFade*(.45+day);
    float wake=0.;
    for(int i=0;i<4;i++){
      vec4 b=wakes[i];
@@ -232,7 +245,7 @@ export function makeWater(scene,uniforms,renderer,camera,skyline) {
      wake+=foam*(1.-smoothstep(.13,2.,abs(t)))*smoothstep(.0,.14,gap)*(.6+w.z);
    }
    c+=period(vec3(.56,.49,.54),vec3(.83,.93,.85),vec3(.17,.22,.31))*wake;
-   gl_FragColor=vec4(c,1.);
+   gl_FragColor=vec4(vhGrade(c,day,night),1.);
   }`});
  const ocean=new T.Mesh(new T.PlaneGeometry(6300,9000).rotateX(-Math.PI/2),mat);
  ocean.name='Harbour';scene.add(ocean);
@@ -240,11 +253,12 @@ export function makeWater(scene,uniforms,renderer,camera,skyline) {
  return {
    shore,
    resize(w,h){
-     const longest=lite?384:compact?640:1280;
+     const longest=quality.mirror;
    const s=Math.min(1,longest/w,Math.min(longest,890)/h);
      target.setSize(Math.ceil(w*s),Math.ceil(h*s));
    },
    render(){
+    uniforms.waterTier.value=quality.tier;
     mirror.projectionMatrix.copy(camera.projectionMatrix);
     mirror.projectionMatrix.elements[0]*=.84;mirror.projectionMatrix.elements[5]*=.84;
     mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
@@ -258,4 +272,3 @@ export function makeWater(scene,uniforms,renderer,camera,skyline) {
    }
  };
 }
-

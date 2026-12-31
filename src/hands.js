@@ -17,10 +17,12 @@ function palm(side,skin,joined){
  digit(joined?[[.004*d,-.026,.017],[.009*d,-.041,.031],[.02*d,-.05,.036],[.031*d,-.057,.033]]:
    [[0,-.025,.017],[-.011*d,-.041,.03],[-.018*d,-.056,.038],[-.022*d,-.068,.035]],.011);
  for(let i=0;i<4;i++){
-  const z=.023-i*.0155,end=[.123,.13,.124,.11][i],bend=.006+.002*i;
-  const gap=z+d*.004;
+  const z=.023-i*.0158,end=[.125,.133,.124,.111][i],bend=.005+.0027*i;
+  const gap=z+d*.0056;
   digit(joined?[[0,-.059,z],[-.005*d,-.079,gap],[.006*d,-end*.79,gap],[.024*d,-end*.75,gap]]:
-   [[0,-.06,z],[-.002*d,-end*.71,z],[-bend*d,-end*.92,z*1.03],[-2*bend*d,-end,z*1.04]],.00835-.00031*i);
+   [[0,-.06,z],[-.002*d,-end*.71,z],[-bend*d,-end*.92,z*1.03],[-2*bend*d,-end,z*1.04]],.00782-.00028*i);
+  // Knuckle pads use identical topology in both wrist poses.
+  m.oval(-d*.004,-.062,z,.009,.011,.0076,skin,SKIN,0,6);
  }
  return m;
 }
@@ -83,7 +85,7 @@ export function handLink(cast){
   // Raise the grip on steps until both wrists can reach it.
   let height=-Infinity;
   for(const {target,side,shoulder,a,b,size} of arms){
-   target.copy(center).addScaledVector(right,-side*.03);
+   target.copy(center).addScaledVector(right,-side*.031*size).addScaledVector(ahead,side*.006);
    const h2=(target.x-shoulder.x)**2+(target.z-shoulder.z)**2;
    const drop=Math.min(.46*size,Math.sqrt(Math.max(0,(a+b-.005)**2-h2)));
    height=Math.max(height,shoulder.y-drop);
@@ -92,12 +94,12 @@ export function handLink(cast){
    if(reach<1){
     free[0].copy(upper.quaternion);free[1].copy(lower.quaternion);free[2].copy(wrist.quaternion);
    }
-   target.y=height;
+   target.y=height+side*.003;
    pole.copy(ahead).negate().addScaledVector(right,-side*.31);
    bend(shoulder,target,pole,a,b,elbow);
    aim(upper,shoulder,elbow);aim(lower,elbow,target);
    wrist.quaternion.copy(lower.getWorldQuaternion(inv).invert()).multiply(yaw)
-    .multiply(curl.setFromAxisAngle(forward,side*.267));
+    .multiply(curl.setFromAxisAngle(forward,side*.279));
    if(reach<1){
     upper.quaternion.slerp(free[0],1-reach);
     lower.quaternion.slerp(free[1],1-reach);

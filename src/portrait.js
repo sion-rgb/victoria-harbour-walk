@@ -86,6 +86,13 @@ export function face(m,girl,second=false){
   m.uvs[k]=m.p[k]/(girl?.00134:.00148);
   const x=m.uvs[k],y=-m.p[k+1]/(girl?.00138:.00151);
   m.uvs[k+1]=Math.min(85,Math.max(-50,y));
+  // Shape cheeks and jaw behind the level portrait UVs. Leave the nose,
+  // mouth and the rim of the glasses registered to their original anchors.
+  const jaw=smooth((y-20)/38)*(1-smooth((y-69)/18));
+  const cheekbone=Math.exp(-(((abs(x)-37)/23)**2+((y-19)/15)**2));
+  m.p[k]*=1-jaw*(girl?.037:.026)+cheekbone*.009;
+  m.p[k+2]+=cheekbone*(girl?.0018:.0013);
+  m.colors[k]*=1-.036*jaw*smooth((abs(x)-25)/19);
   if(second){
    // Change the jaw, nose and temples in geometry, keeping the texture
    // coordinates in the neutral, level eye frame.
@@ -388,6 +395,18 @@ function curlsMesh(parent,mat,strand,rand){
  return m.attach(parent,mat);
 }
 
+// The short temple locks lie beside the cheek. Offset their thin upper
+// edges so they catch a separate highlight when the couple turns.
+export function hairEdges(m,girl,strand){
+ for(const d of [-1,1])for(let i=0;i<3;i++){
+  const x=.099+i*.004,z=.054-i*.011;
+  const clump=[[d*(x-.036),.115,z+.04],[d*(x-.009),.074,z+.026],
+    [d*x,.023,z],[d*(x-.003),-.012,z-.006],
+    [d*(x-.014),girl?-.058-i*.009:-.037-i*.006,z-.018]];
+  lock(m,clump,.0068-.0014*i,strand(),11,.58);
+  if(i===0)m.line(clump.map(([a,b,c])=>[a+d*.001,b,c+.0032]),[.0002,.0011,.00085,.00055,.0001],girl?0x896050:0x584542,HAIR,10,4,.5);
+ }
+}
 export function portrait(parent,mat,girl){
  const m=new Sculpt(),rand=rng(girl?794:145);
  const tones=girl?[0x452e2e,0x583b34,0x66443a,0x432d2c,cocoa,0x624138]:
@@ -400,11 +419,12 @@ export function portrait(parent,mat,girl){
   flower(m,-.095,.088,.096,.023);
   ribbon(m,strand);
  }else sweptHair(m,strand);
+ hairEdges(m,girl,strand);
  const head=m.attach(parent,mat);
  // The two drawings have different head-to-height ratios. Keep the
  // longer locks in shoulder space even when the crown is scaled down.
- if(girl)head.scale.set(.864,.846,.846);
- else head.scale.set(.827,.817,.822);
+ if(girl)head.scale.set(.849,.844,.846);
+ else head.scale.set(.818,.823,.822);
  const curls=girl?curlsMesh(head,mat,strand,rand):null;
  if(curls)curls.scale.set(1.063,1.119,1.16);
  return {head,curls};

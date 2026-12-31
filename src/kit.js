@@ -1,3 +1,4 @@
+import {quality} from './quality.js';
 import * as T from 'three';
 import {compact} from './assets.js';
 export {compact};
@@ -114,7 +115,7 @@ export class Sectors {
     return eye=>{
       for(const m of meshes){
         const s=m.geometry.boundingSphere;
-        m.visible=eye.distanceToSquared(s.center)<(distance+s.radius)**2;
+        m.visible=eye.distanceToSquared(s.center)<(distance*(quality.energy?.79:quality.tier===2?1.2:1)+s.radius)**2;
       }
     };
   }

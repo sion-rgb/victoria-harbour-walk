@@ -32,6 +32,8 @@ function vehicle(i,mat,uniforms){
      for(let z of [-.032,1.134])car.box(side*.876,.803,z,.028,.042,.19,0xd3cecb,STEEL);
    }
    car.box(0,.542,-2.261,.926,.257,.042,0x202125,0);
+   for(const y of [.47,.53,.59])car.box(0,y,-2.288,.855,.014,.015,0x939da6,STEEL);
+   for(const d of [-1,1])car.box(d*.873,.687,.267,.014,.435,.011,0x27252b,PAINT);
    car.box(0,.368,-2.236,.514,.12,.027,0xddd9d4,PAINT);
    car.box(0,.438,2.21,.514,.12,.027,0xe5b747,PAINT);
    if(red){

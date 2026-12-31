@@ -124,8 +124,14 @@ export function reflectingPools(scene,models,world,uniforms,renderer,camera){
  group.add(...ponds);g.mesh(world,group,'Granite coping');spray(group,uniforms);
  scene.add(group);
  reflected.add(scene.getObjectByName('Sky').clone());
- for(const {group,meta} of models){
-   if(/^B(35515|35606|35752|35727|35763)/.test(meta.id))reflected.add(group.clone());
+ const reflections=new Map();let version=-1;
+ function sync(){version=models.revision;day=-1;
+ for(const {group,meta,resident} of models){
+   if(!/^B(35515|35606|35752|35727|35763)/.test(meta.id))continue;
+   const prior=reflections.get(group);
+   if(!resident&&prior){reflected.remove(prior);reflections.delete(group);day=-1}
+   if(resident&&!prior){const copy=group.clone();copy.visible=true;copy.children.forEach(o=>o.visible=true);reflected.add(copy);reflections.set(group,copy);day=-1}
+  }
  }
  for(const mesh of scene.children){
    if(!mesh.isMesh||!/^Promenade (trees|lights) /.test(mesh.name))continue;
@@ -135,6 +141,7 @@ export function reflectingPools(scene,models,world,uniforms,renderer,camera){
  const dir=V(),up=V(0,1,0),plane=new T.Plane(),clip=new T.Vector4(),q=new T.Vector4();
  let day=-1,night=-1;
  return ()=>{
+   if(version!==models.revision)sync();
    view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
    frustum.setFromProjectionMatrix(view);
    group.visible=ponds.some(o=>o.geometry.boundingBox.distanceToPoint(camera.position)<125);

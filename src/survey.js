@@ -1,3 +1,4 @@
+import {quality} from './quality.js';
 import * as T from 'three';
 import {common} from './atmosphere.js';
 import {streetShader} from './lamps.js';
@@ -174,7 +175,7 @@ void main(){
  c+=.011*(hash21(gl_FragCoord.xy)-.5);
  vec3 fog=period(vec3(.545,.521,.589),vec3(.77,.83,.879),vec3(.132,.174,.269));
  c=mix(c,fog,1.-exp(-max(dist-14.,0.)*.000755));
- gl_FragColor=vec4(c,1.);
+ gl_FragColor=vec4(vhGrade(c,day,night),1.);
 }`;
 async function surface(blob,rep,w,h,quality){
  const settings={imageOrientation:'none',premultiplyAlpha:'none',colorSpaceConversion:'none'};
@@ -237,36 +238,61 @@ function subdivide(geo,metres){
    g.boundingBox=box;g.boundingSphere=box.getBoundingSphere(new T.Sphere());return g;
  });
 }
-// Keep small atlases for the full route. Only the nearest buildings need the larger
-// images. Decode a bounded number at a time and release them after walking away.
-let jobs=0;
+// Separate compressed packs, visible geometry and the near-detail cache.
+// A full atlas reserves space before decoding, even if the viewer turns away.
+let jobs=0,used=0;
 const pending=[],frustum=new T.Frustum(),projection=new T.Matrix4(),sight=new T.Ray();
+function drop(tex){if(tex){tex.dispose();tex.image?.close?.()}}
+function release(layer){
+ if(!layer.full)return;
+ layer.m.uniforms.atlas.value=layer.low;
+ drop(layer.full);layer.full=null;used-=layer.reserved;
+}
+function discard(model){
+ model.near=false;model.resident=false;
+ for(const l of model.layers){l.dead=true;release(l);drop(l.low);l.m.dispose()}
+ for(const mesh of model.group.children)mesh.geometry.dispose();
+ model.layers.length=0;model.group.clear();
+}
 function detail(model,near){
  model.near=near;
  for(const layer of model.layers){
-   const {m,low,full,bounds}=layer;
-   if(!near){
-     if(full){m.uniforms.atlas.value=low;full.dispose();full.image.close();layer.full=null}
-   }else if(!full&&!layer.pending&&!layer.failed){
-     // Some facades use twenty separate atlases. After a station change,
-     // decode the one under the lens first, then the rest of the frontage.
-     layer.priority=bounds.distanceToPoint(sight.origin)+
-       (sight.intersectsBox(bounds)?0:frustum.intersectsBox(bounds)?160:320);
-     pending.push(layer);
-   }
+   if(!layer.decodeHigh||layer.dead)continue;
+   const {bounds}=layer;
+   const d=bounds.distanceToPoint(sight.origin);
+   if(!near||d>(compact?108:151)||!quality.cap){release(layer);continue}
+   layer.priority=d+(sight.intersectsBox(bounds)?0:frustum.intersectsBox(bounds)?95:245);
+   // When two visible pieces of the same façade exchange priority on a turn,
+   // keep an existing atlas unless the replacement is clearly closer.
+   if(layer.full||layer.pending)layer.priority-=6;
+   if(!layer.failed)pending.push(layer);
  }
 }
+const buildingEdges=compact?[[384,608,640],[272,480,640]]:[[768,1280,2048],[512,940,1344]];
 function upgrade(){
- const slots=(compact?1:3)-jobs;
- if(!slots||!pending.length)return;
  pending.sort((a,b)=>a.priority-b.priority);
- for(let i=0;i<Math.min(slots,pending.length);i++){
-   const layer=pending[i];
-   jobs++;layer.pending=true;
-   layer.decodeHigh().then(t=>{
-     if(layer.model.near){layer.full=t;layer.m.uniforms.atlas.value=t}
-     else{t.dispose();t.image.close()}
-   }).catch(()=>{layer.failed=true}).finally(()=>{jobs--;layer.pending=false});
+ let budget=quality.cap*1048576;
+ const ready=[];
+ for(const l of pending){
+  // Large facades use up to twenty independent atlases. Spread the cache
+  // across adjacent bays so one sharp wall doesn't meet a blurry neighbour.
+  const many=l.model.layers.length>=14;
+  const edge=buildingEdges[Number(many)][quality.tier];
+  const scale=Math.min(1,edge/l.edge);
+  const size=Math.ceil(l.bytes*scale*scale);
+  if(size>budget){release(l);continue}
+  budget-=size;
+  if(l.full&&l.scale!==scale)release(l);
+  if(!l.full&&!l.pending)ready.push({l,scale,size});
+ }
+ for(const {l,scale,size} of ready){
+   if(jobs>=(compact?1:2))break;
+   if(used+size>quality.cap*1048576)continue;
+   jobs++;used+=size;l.pending=true;l.scale=scale;l.reserved=size;
+   l.decodeHigh(scale).then(t=>{
+     if(!l.dead&&l.model.near&&quality.cap&&used<=quality.cap*1048576){l.full=t;l.m.uniforms.atlas.value=t}
+     else drop(t);
+   }).catch(()=>{l.failed=true}).finally(()=>{if(!l.full)used-=size;jobs--;l.pending=false});
  }
 }
 export function cull(models,camera){
@@ -278,7 +304,7 @@ export function cull(models,camera){
  for(const model of models){
    const {group,box,limit}=model;
    const distance=box.distanceToPoint(p);
-   group.visible=distance<(limit||680);
+   group.visible=model.resident&&distance<(limit||quality.distance+32);
    if(model.layers.length)detail(model,distance<(compact?(model.near?106:82):(model.near?155:123)));
    if(!group.visible)continue;
    for(const mesh of group.children){
@@ -302,38 +328,47 @@ export function clipSurvey(models){
    }
  }
 }
-export async function survey(scene,skyline,uniforms,progress){
- const entries=land?(phoneAssets?land.phone:land.full):Array.from(document.querySelectorAll('script.hk-model'));
- const total=land?land.full.length:entries.length;
- let active=0,loaded=0;
- const groups=[];
+export async function survey(scene,skyline,uniforms,progress,origin){
+ const entries=land?land.full:Array.from(document.querySelectorAll('script.hk-model'));
+ const groups=__SURVEY_INDEX__.map((meta,i)=>{
+   const {lo,hi,id}=meta,group=new T.Group();
+   const box=new T.Box3(new T.Vector3(lo[1],lo[2],lo[0]),new T.Vector3(hi[1],hi[2],hi[0]));
+   const infra=/^I/.test(id),road=/^I(35250|36000)/.test(id);
+   const reflect=/^B(35419|35426|35457|35464|35515|35606|35763|35976|36052|36056)/.test(id);
+   (reflect?skyline:scene).add(group);
+   return {i,box,meta,group,reflect,infra,road,terrain:id[0]==='T',limit:road?179:0,layers:[],key:phoneAssets?meta.url:entries[i]};
+ });
+ groups.revision=0;groups.shadowRevision=0;
+ const cached=new Map(),inflight=new Map(),tasks=new Set();
+ let queue=[],cancelled=0,evicted=0,paused=false,errors=0;
+ const wait=()=>new Promise(r=>setTimeout(r,0));
  function inline(block){
    let raw=block.textContent.trim();let bytes;
    if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(raw);
    else{const s=atob(raw);bytes=new Uint8Array(s.length);for(let i=0;i<s.length;i++)bytes[i]=s.charCodeAt(i)}
-   block.textContent='';block.remove();
+   // Offline revisits decode only the requested script element.
    return bytes;
  }
- async function load(bytes){
+ async function load(bytes,model,signal){
    const size=new DataView(bytes.buffer,bytes.byteOffset).getUint32(0,true);
    const meta=JSON.parse(new TextDecoder().decode(bytes.subarray(4,4+size)));
-   const group=new T.Group();group.name=meta.tile+' / '+meta.id;
-   const type=meta.id[0], pier=meta.id.startsWith('B35419');
-   const reflect=pier||/^B(35426|35457|35464|35515|35606|35763|35976|36052|36056)/.test(meta.id);
-   const layers=[];
-   const quality=compact&&!phoneAssets?(pier?.65:.45):1;
-   const limit=/^I(35250|36000)/.test(meta.id)?179:type==='G'?164:type==='V'?126:0;
-   const box=new T.Box3(new T.Vector3(meta.lo[1],meta.lo[2],meta.lo[0]),new T.Vector3(meta.hi[1],meta.hi[2],meta.hi[0]));
-   const model={group,meta,reflect,box,limit,layers,near:false};
+   if(meta.id!==model.meta.id)throw Error('Survey index mismatch');
+   const {layers,group,limit}=model;group.name=meta.tile+' / '+meta.id;
+   const type=meta.id[0];
+   let stamp=performance.now();
    let pointer=4+size;
    for(const [b,p,n,bytesPerIndex,rep,w,h] of meta.headers){
       // Keep only each compressed picture for later upgrades, not its entire pack.
       const pictured=new Blob([bytes.subarray(pointer+b,pointer+b+p)],{type:'image/webp'});
       const edge=Math.max(w,h);
-      const adaptive=!lite&&type==='B'&&edge>(compact?146:640);
-      const cap=type==='T'?(lite?448:768):type==='I'?(lite?160:288):(lite?88:128);
-      const low=compact?Math.min(1,cap/edge):adaptive?.321:type==='I'&&limit?.61:type==='T'?.86:1;
-      const [arr,tex]=await Promise.all([decode(bytes.subarray(pointer,pointer+b)),surface(pictured,rep,w,h,low)]);
+      const cap=type==='T'?(lite?448:compact?768:1664):type==='I'?(lite?160:compact?288:672):(lite?88:compact?128:288);
+      const adaptive=!lite&&type==='B'&&edge>cap;
+      const low=Math.min(1,cap/edge);
+      if(signal.aborted)return;
+      const arr=await decode(bytes.subarray(pointer,pointer+b));
+      if(signal.aborted)return;
+      const tex=await surface(pictured,rep,w,h,low);
+      if(signal.aborted){drop(tex);return}
       pointer+=b+p;
       const geo=read(arr,meta,n,bytesPerIndex,rep);
       const m=new T.ShaderMaterial({
@@ -347,26 +382,102 @@ export async function survey(scene,skyline,uniforms,progress){
        fragmentShader:shader
       });
       if(type==='B')geo.computeBoundingBox();
-      if(adaptive)layers.push({m,model,bounds:geo.boundingBox,low:tex,decodeHigh:()=>surface(pictured,rep,w,h,quality)});
+      layers.push({m,model,bounds:geo.boundingBox,low:tex,edge,bytes:w*h*4,
+         decodeHigh:adaptive?(scale)=>surface(pictured,rep,w,h,scale):null});
       for(const cell of subdivide(geo,limit?70:type==='T'?225:0)){const mesh=new T.Mesh(cell,m);mesh.name=meta.id;group.add(mesh);}
+      if(performance.now()-stamp>9){await wait();stamp=performance.now()}
    }
-   (reflect?skyline:scene).add(group);groups.push(model);progress(++loaded,total);
+   if(signal.aborted)return;
+   model.resident=true;groups.revision++;
+   if(model.box.distanceToPoint(last)<64)groups.shadowRevision++;
  }
- async function worker(){
-   while(active<entries.length){
-     const entry=entries[active++];
-     if(!land){await load(inline(entry));continue}
-     const buffer=await binary(entry);
-     if(!phoneAssets){await load(new Uint8Array(buffer));continue}
-     // Phone packs are length-prefixed. Decode a single model at a time per worker.
-     const view=new DataView(buffer);
-     for(let offset=0;offset<buffer.byteLength;){
-       const size=view.getUint32(offset,true);offset+=4;
-       await load(new Uint8Array(buffer,offset,size));offset+=size;
-     }
+ async function bytesOf(m,signal){
+  if(!land)return inline(m.key);
+  let buffer=cached.get(m.key);
+  if(!buffer){
+    buffer=await binary(m.key,signal);
+  }
+  if(!signal.aborted&&phoneAssets&&buffer.byteLength>m.meta.n+4){
+    // A single-model road pack has no siblings. Do not retain it at the
+    // expense of the much smaller packs shared by adjacent buildings.
+    cached.delete(m.key);cached.set(m.key,buffer);
+    if(cached.size>4)cached.delete(cached.keys().next().value);
+  }
+  return phoneAssets?new Uint8Array(buffer,m.meta.start,m.meta.n):new Uint8Array(buffer);
+ }
+ // Only one job per phone pack, to avoid racing the same download.
+ function run(m,critical){
+  const ctrl=new AbortController(),signal=ctrl.signal;
+  inflight.set(m.key,{ctrl,m});
+  const job=(async()=>{
+   try{
+    const bytes=await bytesOf(m,signal);
+    if(!signal.aborted)await load(bytes,m,signal);
+    if(signal.aborted)discard(m);
+   }catch(err){
+    discard(m);
+    if(!signal.aborted){
+     if(critical)throw err;
+     m.failures=(m.failures||0)+1;errors++;
+     m.retryAt=performance.now()+Math.min(60000,2200*2**m.failures);
+    }
+   }finally{
+    inflight.delete(m.key);
+    tasks.delete(job);
    }
+  })();
+  tasks.add(job);return job;
  }
- await Promise.all(Array.from({length:lite?1:compact?2:6},worker));
- if(loaded!==total)throw new Error('Incomplete survey');
+ function plan(p,initial){
+  queue=[];
+  for(const m of groups){
+   const d=m.box.distanceToPoint(p);
+   m.priority=d+(m.terrain?-155:m.road?45:m.infra?4:0);
+   const radius=initial?(m.terrain?42:m.infra?20:58):m.terrain?145:m.infra?200:quality.distance;
+   const want=d<=radius;
+   if(want&&!m.resident&&(!m.retryAt||performance.now()>=m.retryAt))queue.push(m);
+   if(!initial&&m.resident&&!m.terrain&&d>radius+60){
+     discard(m);groups.revision++;evicted++;
+   }
+   const job=inflight.get(m.key);
+   if(job?.m===m&&!want&&!job.ctrl.signal.aborted){job.ctrl.abort();cancelled++}
+  }
+  queue.sort((a,b)=>a.priority-b.priority);
+ }
+ function pick(){
+  const i=queue.findIndex(m=>!inflight.has(m.key));
+  return i<0?null:queue.splice(i,1)[0];
+ }
+ let revision=-1,when=-Infinity;
+ const last=new T.Vector3(Infinity,0,0);
+ groups.pause=on=>{
+  paused=on;
+  if(on)for(const {ctrl} of inflight.values())ctrl.abort();
+  else when=-Infinity;
+ };
+ groups.stream=p=>{
+  if(paused)return;
+  if(revision!==quality.revision||last.distanceToSquared(p)>16||performance.now()-when>2200){
+    revision=quality.revision;last.copy(p);when=performance.now();plan(p,false);
+  }
+  const slots=quality.energy?1:compact?2:3;
+  while(tasks.size<slots){
+   const m=pick();if(!m)break;
+   run(m,false);
+  }
+ };
+ groups.stats=()=>({resident:groups.reduce((n,m)=>n+Number(!!m.resident),0),waiting:queue.length,active:tasks.size,errors,evicted,cancelled,detailMiB:Math.round(used/1048576)});
+ last.copy(origin);plan(origin,true);
+ const total=queue.length;
+ let done=0;
+ try{
+  while(queue.length||tasks.size){
+   while(tasks.size<(quality.energy?1:compact?2:3)){
+    const m=pick();if(!m)break;
+    run(m,true).then(()=>progress(++done,total),()=>{});
+   }
+   if(tasks.size)await Promise.race(tasks);
+  }
+ }catch(e){groups.pause(true);throw e}
  return groups;
 }

@@ -1,3 +1,6 @@
+import {fieldBook} from './fieldbook.js';
+import {photoMode} from './camera.js';
+import {quality,preset,adapt} from './quality.js';
 import {explore,joystick} from './explore.js';
 import {audioGuide} from './narrator.js';
 import {landmarks,tr} from './language.js';
@@ -68,7 +71,7 @@ let s=firstStop[2],auto=false,time=0,manual=0,pace=0,look=0,pitch=0,targetLook=0
 let chap=-1,drag=null,walkButton=null,keys=new Set(),seek=0,prev=0,prevView='',last=0,tick=0;
 const enterSoundscape=harbourAudio(mode);
 const guide=audioGuide(enterSoundscape.duck,showNote,()=>chap);
-let roam=null;
+let roam=null,photo,guideBook;
 const stick=joystick($('stick'),()=>{finishMoments();toggleStops(false);start()});
 function describeWalk(){
  const active=!!roam;
@@ -148,7 +151,9 @@ function updateRoute(jump=''){
    $('mapLink').textContent=tr('在 Google 地圖查看','Google Maps · ')+stopName(chap);
    Array.from(stops.children).forEach((e,j)=>e.setAttribute('aria-current',String(j===chap)));
  }
- if(jump||Math.abs(s-trip[local][2])<=Math.min(9,local>0?(trip[local][2]-trip[local-1][2])*.43:9))guide.setPlace(local,jump);
+ if(jump||Math.abs(s-trip[local][2])<=Math.min(9,local>0?(trip[local][2]-trip[local-1][2])*.43:9)){
+   guideBook?.visit(local);guide.setPlace(local,jump);
+ }
  $('rail').style.setProperty('--pct',(s/length*100)+'%');
  range.value=s;range.setAttribute('aria-valuetext',Math.round(metres(s))+tr(' 米',' metres'));
  $('metres').textContent=Math.round(metres(s));
@@ -259,6 +264,7 @@ function finishMoments(){
  resumeAfter=false;setHug(false);
 }
 function switchView(next){
+ document.body.classList.toggle("solo",next==="first");
  if(next==='first'&&hugging)toggleHug();
  $('coupleNote').hidden=true;
  view=next;
@@ -273,6 +279,7 @@ function turn(x,y){
  guided=false;targetLook+=x;targetPitch=view==='first'?clamp(targetPitch+y,-1.13,1.254):clamp(targetPitch+y,-.67,.14);start();
 }
 function bind(){
+ document.body.classList.toggle("solo",view==="first");
  $('free').onclick=toggleWalk;
  $('resetWalk').onclick=()=>{
   if(!roam)return;
@@ -354,6 +361,7 @@ function bind(){
    el.oncontextmenu=e=>e.preventDefault();
  }
  window.addEventListener('keydown',e=>{
+    if(guideBook?.book.open||photo?.active&&(e.target.closest('#exposure')||!['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)))return;
     if(dialog.open||e.ctrlKey||e.metaKey||e.altKey)return;
     const action={KeyG:toggleWalk,KeyC:swapCouple,KeyH:toggleHands,KeyB:toggleHug,KeyK:toggleKiss,KeyF:toggleFireworks}[e.code];
     if(action){
@@ -386,7 +394,7 @@ function bind(){
  else if(params.get('hug')==='1')toggleHug();
 }
 function update(dt){
- if(dialog.open)return;
+ if(dialog.open||guideBook?.book.open)return;
  const input=(a,b)=>keys.has(a)||keys.has(b)?1:0;
  const walk=clamp(manual+input('KeyW','ArrowUp')-input('KeyS','ArrowDown'),-1,1);
  const rot=roam?Number(keys.has('ArrowLeft'))-Number(keys.has('ArrowRight')):input('KeyA','ArrowLeft')-input('KeyD','ArrowRight');
@@ -409,7 +417,7 @@ function update(dt){
    updateRoute();
  }
  }
- if(guided&&!roam)[targetLook,targetPitch]=framing();
+ if(guided&&!roam&&!photo?.active)[targetLook,targetPitch]=framing();
  const response=reduce.matches?1:drag?1-Math.exp(-dt*23):damp;
  look+=(targetLook-look)*response;pitch+=(targetPitch-pitch)*response;
  const t=reduce.matches?1:1-Math.exp(-dt*4.7);
@@ -429,6 +437,7 @@ function update(dt){
     {roam,holding:hold[couple],hugging,kissing,fireworks,bearing:fireworks?seaward(roam?.p??point(s)):0,walking:Math.abs(pace)>.06,front:view==='front',reduced:reduce.matches});
    angle=following.angle;
  }
+ if(photo?.active)camera.rotateX(photo.tilt);
  cameraCut=false;
  const nd='rotate('+(90+angle*180/Math.PI)+' 40 40)';
  if(prevView!==nd){$('needle').setAttribute('transform',nd);prevView=nd}
@@ -450,7 +459,44 @@ function loadError(message){
 async function boot(){
  markBoot(true);
  window.addEventListener('pagehide',()=>markBoot(false));
- canvas.addEventListener('webglcontextlost',()=>loadError(tr('3D 畫面已中斷，請重新載入。','3D rendering stopped. Please reload.')));
+ const splash=$('loading'),label=splash.querySelector('small'),bar=splash.querySelector('progress');
+ let lost=false,ready=false,models,recovery,restores=0,resized=-1,hideTimer;
+ function progress(n,zh,en){
+   if(lost||halted)return;
+   performance.mark('vh:'+n);
+   bar.value=n;label.textContent=tr(zh,en)+' · '+n+'%';
+ }
+ function reveal(){
+   if(lost||halted)return;
+   progress(100,'可以出發','Ready');splash.style.opacity='0';
+   clearTimeout(hideTimer);
+   hideTimer=setTimeout(()=>{if(!lost&&!halted)splash.hidden=true},430);
+   markBoot(false);
+ }
+ const breathe=()=>new Promise(resolve=>setTimeout(resolve,0));
+ canvas.addEventListener('webglcontextlost',e=>{
+   e.preventDefault();
+   if(halted||lost)return;
+   lost=true;stopMotion();models?.pause(true);last=0;
+   clearTimeout(hideTimer);
+   splash.hidden=false;splash.style.opacity='1';splash.classList.add('failed');
+   label.textContent=tr('正在恢復 3D 畫面…','Restoring the 3D view…');
+   $('retry').hidden=false;
+   $('retry').textContent=tr('用省記憶體模式重試','Retry in low-memory mode');
+   $('retry').onclick=()=>{const url=new URL(location.href);url.searchParams.set('lite','1');location.replace(url.href)};
+   recovery=setTimeout(()=>loadError(tr('未能恢復畫面，請重試','Unable to restore the view. Please retry.')),12000);
+ });
+ // Three reinstalls its GL state synchronously. Resume on the next frame,
+ // invalidating depth and reflection caches before issuing any draws.
+ canvas.addEventListener('webglcontextrestored',()=>queueMicrotask(()=>{
+   if(!lost||halted)return;
+   clearTimeout(recovery);lost=false;restores++;
+   preset('eco');renderer.info.autoReset=false;
+   if(models){models.revision++;models.pause(false)}
+   splash.classList.remove('failed');$('retry').hidden=true;
+   if(ready){ready=false;progress(98,'重繪海濱場景','Redrawing the waterfront')}
+ }));
+ progress(4,'準備海濱景色','Preparing the harbour');
  if(lite)$('loading').querySelector('small').textContent=tr('正在準備省記憶體模式','Preparing low-memory mode');
  let renderer;
  try{
@@ -460,63 +506,122 @@ async function boot(){
  }
  renderer.info.autoReset=false;
  await Promise.all([panoramas(uniforms),surfaces(uniforms),prepareFeatures()]);
+ progress(17,'鋪設海濱步道','Preparing the promenade');await breathe();
  const shadows=sunShadows(renderer,scene,uniforms);
  const world=worldMaterial(uniforms);makeSky(skyline,uniforms);
  const show=harbourShow(skyline,uniforms.shellLight);
  const water=makeWater(scene,uniforms,renderer,camera,skyline);
  const facades=architecture(scene,world);
  const promenade=quayside(scene,world);
+ await breathe();
  const fixtures=promenadeLights(scene,world,uniforms);
  const details=avenue(scene,world,uniforms);
  const ships=traffic(skyline,world,uniforms,water);
- const models=await survey(scene,skyline,uniforms,(n,total)=>{$('loading').querySelector('small').textContent=tr('載入海旁三維地圖　','Loading the waterfront · ')+Math.round(n*100/total)+'%'});
+ progress(26,'載入起點','Loading the starting area');await breathe();
+ models=await survey(scene,skyline,uniforms,(n,total)=>progress(26+Math.round(n*54/total),'載入起點','Loading the starting area'),point(s));
+ await breathe();
+ progress(81,'準備同行者','Preparing walkers');
  const inset=shelteredView(skyline,models,$('harbourCam'));
  const pools=reflectingPools(scene,models,world,uniforms,renderer,camera);
  const height=groundSampler(models);
  pair=companions(scene,models,uniforms,couple);
+ await breathe();
+ progress(90,'準備海旁光影','Preparing waterfront lighting');await breathe();
  const crowds=visitors(scene,world,height);
  const cars=roadTraffic(scene,world,uniforms,height);
  function resize(){
    const w=innerWidth,h=innerHeight,aspect=w/h;
 
-   const budget=lite?480000:compact?860000:3456000;
-   const dpr=Math.min(devicePixelRatio,lite?1:compact?1.3:aspect<1?1.6:1.55,Math.sqrt(budget/(w*h)));
+   const dpr=quality.pixels(w,h);
+   resized=quality.revision;
    renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);
-   camera.aspect=aspect;cameraCut=true;project();water.resize(w*dpr,h*dpr);
+   camera.aspect=aspect;cameraCut=true;project();
+   if(photo?.active){camera.fov=photo.angle;camera.updateProjectionMatrix()}
+   water.resize(w*dpr,h*dpr);
  }
  resize();[look,pitch]=[targetLook,targetPitch]=framing();addEventListener('resize',resize);bind();
+ // Share the viewing direction as finite degrees. Old links retain automatic framing.
+ if(params.has('yaw')&&params.has('pitch')){
+   const y=Number(params.get('yaw')),p=Number(params.get('pitch'));
+   if(Number.isFinite(y)&&Number.isFinite(p)){
+    guided=false;look=targetLook=y%360*Math.PI/180;
+    pitch=targetPitch=clamp(p*Math.PI/180,view==='first'?-1.13:-.67,view==='first'?1.254:.14);
+   }
+ }
+ function pause(){stopMotion();playState(false);toggleStops(false);start()}
+ function goto(i){goTo(trip[i][2],true)}
+ function begin(kind){
+   pause();
+   if(kind==='east'){goto(0);return}
+   if(kind==='explore'){if(!roam)toggleWalk();return}
+   if(roam)leaveWalk();
+   finishMoments();switchView(kind==='tour'?'first':'pair');
+   if(kind==='tour'){const a=guide.status();guide.configure(a.language,a.captions,true)}
+ }
+ function share(){
+  const url=new URL(location.href);
+  const a=guide.status();
+  const options={view,yaw:((look*180/Math.PI)%360).toFixed(2),pitch:(pitch*180/Math.PI).toFixed(2),stop:chap+1,time:['day','dusk','night'][fireworks?returnSpot.mode:mode],couple,voice:a.language,cc:a.captions,quality:quality.preset,walk:roam?'free':'',lang:tr('','en'),hands:hold[couple]?'':'0',fireworks:fireworks?'1':'',kiss:kissing?'1':'',hug:hugging?'1':''};
+  for(const [key,value] of Object.entries(options))if(value!=='')url.searchParams.set(key,value);else url.searchParams.delete(key);
+  return url.protocol==='file:'?url.search:url.href;
+ }
+ photo=photoMode(renderer,camera,{pause,mode:()=>mode,time:i=>modeButtons[i].click(),note:showNote,finish:()=>{project();start()},
+  shoot:out=>{camera.updateMatrixWorld();cull(models,camera);pools();water.render();clipSurvey(models);photo.paint(scene,out)}});
+ guideBook=fieldBook({pause,guide,goto,start:begin,photo:photo.open,changed:resize,share,location:()=>({station:chap,s,position:roam?.p,view,walk:!!roam})});
  function frame(now){
    if(halted)return;
+   requestAnimationFrame(frame);
+   if(lost||document.hidden)return;
+   try{renderTick(now)}
+   catch(err){
+     if(lost||renderer.getContext().isContextLost())return;
+     models.pause(true);console.error(err);
+     loadError(tr('未能繪製場景，請重試。','The scene could not be drawn. Please retry.'));
+   }
+ }
+ function renderTick(now){
+   if(last&&tick>7)adapt(now-last);
+   if(resized!==quality.revision)resize();
    // The first rAF timestamp can precede the synchronous boot render.
    // A negative step would briefly start a kiss even with the action off.
    const dt=last?clamp((now-last)/1000,0,.095):1/60;last=now;
    update(dt);
-   guide.render();
+   guide.render();guideBook.update(now);
    const origin=fireworks?(roam?.p??point(s)):null,bearing=fireworks?seaward(origin):0;
    show(fireworks,dialog.open?0:dt,camera.aspect,canvas.height,reduce.matches,origin,bearing);
+   if(tick>1)models.stream(camera.position);
    ships(time,camera.position);crowds(s,camera.position,time,following?.targets);cars(camera.position,time);cull(models,camera);
    facades(camera.position);promenade(camera.position);fixtures(camera.position);
-   details(1378-camera.position.z);shadows(camera);
+   details(1378-camera.position.z);shadows(camera,quality.revision,models.shadowRevision,mode);
+   if(!ready)performance.mark("vh:shadow");
    renderer.info.reset();
-   pools();water.render();clipSurvey(models);renderer.render(scene,camera);
-   const harbourCam=inset(renderer,fireworks,origin,bearing);
+   pools();water.render();clipSurvey(models);photo.paint(scene);
+   const harbourCam=inset(renderer,fireworks&&!photo.active,origin,bearing);
    if(tick++%8===0){
     const {memory,render}=renderer.info;
-    window.__THREE_GAME_DIAGNOSTICS__={renderer:{calls:render.calls,triangles:render.triangles,geometries:memory.geometries,textures:memory.textures,programs:renderer.info.programs.length,dpr:renderer.getPixelRatio()},models:models.length,point:camera.position.toArray(),walk:s,view:[look,pitch],clock:time,mode,
+    window.__THREE_GAME_DIAGNOSTICS__={renderer:{calls:render.calls,triangles:render.triangles,geometries:memory.geometries,textures:memory.textures,programs:renderer.info.programs.length,dpr:renderer.getPixelRatio()},models:models.length,stream:models.stats(),quality:quality.name,ms:quality.avg,photo:photo.active,restores,point:camera.position.toArray(),walk:s,view:[look,pitch],clock:time,mode,
      free:roam?{p:roam.p.toArray(),stairs:roam.cell.stairs,blocked:roam.blocked,travel:roam.travel,returning:roam.returning}:null,narration:guide.status(),
      profile:lite?'lite':compact?'mobile':'desktop',perspective:view,couple,holding:hold[couple],hugging,kissing,kiss:following?.kiss,fireworks,harbourCam,grip:following?.hand,hug:following?.hug,party:following?.targets.map(a=>({hip:a.root.position.toArray(),thigh:a.legs[0].thigh.rotation.x,knee:a.legs[0].calf.rotation.x}))||[],
      cameraDistance:following?.span,stride:following?.activity,heading:following?.heading};
    }
-   requestAnimationFrame(frame);
+   if(!ready&&!renderer.getContext().isContextLost()){ready=true;reveal()}
  }
- frame(performance.now());
- const deadline=performance.now()+2700;
- while(!halted&&models.some(m=>m.near&&m.layers.some(l=>!l.full&&!l.failed))&&performance.now()<deadline)
-   await new Promise(requestAnimationFrame);
- if(halted)return;
- $('loading').style.opacity='0';
- setTimeout(()=>{if(!halted)$('loading').hidden=true},620);
- setTimeout(()=>markBoot(false),6000);
+ progress(94,'準備材質','Preparing textures');await breathe();
+ if(!lost&&!halted){
+   const textures=[...new Set(Object.values(uniforms).map(x=>x.value).filter(t=>t?.isTexture&&!t.isDepthTexture&&!t.isRenderTargetTexture))];
+   const compiled=renderer.compileAsync(scene,camera);
+   for(const tex of textures){
+    if(lost||halted)break;
+    renderer.initTexture(tex);await breathe();
+   }
+   if(!lost&&!halted){
+     let cancel;
+     const stopped=new Promise(r=>{cancel=r;canvas.addEventListener('webglcontextlost',r,{once:true})});
+     try{await Promise.race([compiled,stopped])}finally{canvas.removeEventListener('webglcontextlost',cancel)}
+   }
+ }
+ progress(98,'準備第一個畫面','Drawing the first view');await breathe();
+ requestAnimationFrame(frame);
 }
 boot().catch(err=>{
  console.error(err);

@@ -49,10 +49,16 @@ function barriers(scene,mat){
 function palms(g,b,h){
  let top=cp(b,h);top.z+=rad(-.34,.34);
  g.pole(b,top,.167,0x8c7962,WOOD,.091,9);
+ // Tapered trunk scars and a denser leaf crown. Keep the base at grade.
+ for(let i=1;i<9;i++){
+  const p=b.clone().lerp(top,i/10),q=p.clone().add(V(0,.056,0));
+  g.pole(p,q,.18-i*.0076,0x645946,WOOD,.163-i*.0076,7);
+ }
+ g.pole(cp(top,-.54),top,.123,0x77613b,WOOD,.236,9);
  for(let j=0;j<23;j++){
   let t=j*2.4,r=rad(1.4,2.75),a=rad(.26,1.77),d=rad(.62,2.94);
   let prev;
-  const colour=tint(j%3?0x506445:0x766c4b,rad(.78,1.13));
+  const colour=tint(j%5?0x4b7048:0x8e7849,rad(.78,1.13));
   for(let i=0;i<=8;i++){
     let f=i/8,l=r*f,p=top.clone().add(V(l*cos(t),a*Math.sin(f*2.33)-d*f*f,l*sin(t)));
     if(prev){
@@ -62,7 +68,7 @@ function palms(g,b,h){
        for(let dir of [1,-1]){
         let w=dir*(.155+.347*Math.sin(f*2.86))*rad(.78,1.13);
         const tip=base.clone().add(V(.217*cos(t)-w*sin(t),-.37*f+rad(-.16,.02),.217*sin(t)+w*cos(t)));
-        g.face([base,base.clone().add(V(.116*cos(t),.017,.116*sin(t))),tip],tint(colour,rad(.63,1.36)));
+        g.face([base,base.clone().add(V(.091*cos(t),.034,.091*sin(t))),tip],tint(colour,rad(.63,1.36)));
        }
       }
     }
@@ -149,6 +155,10 @@ function sign(scene,mat){
  const angle=panel.rotation.y+Math.PI/2;
  // In this frame -X points toward the forecourt and +Z follows the sign.
  const fit=mount(g,p.x,p.y,p.z,angle);
+ for(const end of [-1,1]){
+   fit('trim5',0x92b2bf,STEEL,-.009,end*.223,0,.75,.61,4.13);
+   fit('blade',0x80a2ba,STEEL,.049,0,2.059*end,.45,.46,.21);
+ }
  fit('panelCase',0x183e64,STEEL,.089);
  fit('transom',0x35536b,STEEL,.063,-.263,0,.93,.59,4.23);
  fit('stripLight',0xffe8bd,LAMP,.075,-.306,0,.7,.69,3.94);

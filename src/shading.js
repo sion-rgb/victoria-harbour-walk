@@ -31,17 +31,21 @@ const vertexShader=surface+`
  void main(){
    vec3 vertex=position;
    if(meta.x==35.){
-     float stride=clock*5.79+uv.y;
+     float speed=1.16+.082*cos(uv.y*3.);
+     float stride=clock*speed*4.95519/uv.x+uv.y;
      float lift=max(0.,-sin(stride)*sign(meta.y));
      float cycle=-cos(stride)*sign(meta.y);
      float h=position.y/uv.x;
-     float bob=.032*sin(stride)*sin(stride);
+     // A nearly linear stance cancels travel; the knee bends on recovery.
+     float pass=asin(clamp(cycle,-.999,.999))*.63662;
+     float bob=.022*sin(stride)*sin(stride);
+     vertex.x+=.013*sin(stride+.32)*uv.x*smoothstep(.12,1.02,h);
      float foot=1.-smoothstep(.13,.886,h);
      float knee=max(0.,1.-abs(h-.48)/.387);
      float swing=1.-smoothstep(.82,1.39,h);
      if(abs(meta.y)==1.){
-       vertex.z+=uv.x*(cycle*.291*clamp((.866-h)/.77,0.,1.)-.093*knee*lift);
-       vertex.y+=uv.x*(.139*foot*lift*lift-.024*knee*lift);
+       vertex.z+=uv.x*(mix(pass,cycle,lift)*.317*clamp((.866-h)/.75,0.,1.)-.119*knee*lift);
+       vertex.y+=uv.x*(.094*foot*lift*lift-.026*knee*lift);
      }else if(abs(meta.y)==2.){
        vertex.z-=.224*cycle*uv.x*swing;
        vertex.y+=.07*cycle*cycle*uv.x*swing;
@@ -233,7 +237,10 @@ export function worldMaterial(uniforms) {
       c+=rim*vec3(.071,.104,.151)*day;
       c*=.59+.41*smoothstep(-.094,1.28,pos.y);
     }
-    if(k==35)c+=vec3(.202,.159,.114)*power*(.63+.37*n.y)*(.2+albedo);
+    if(k==35){
+      c+=vec3(.226,.191,.153)*power*(.72+.28*n.y)*(.23+albedo);
+      c+=rim*(.042+.074*power)*vec3(.87,.89,1.);
+    }
     if(k==19){
       vec3 refl=reflection(r,1.4);
       float v=hash21(floor(coords*vec2(4.,.05))+floor(pos.y*.38));
@@ -287,7 +294,7 @@ export function worldMaterial(uniforms) {
       float light=pow(max(0.,1.-abs(cell.y-.739-dir.y*.19)*23.),3.)*step(abs(cell.x-.5),.344);
       float interior=.096+.41*inside+.147*cell.y+.47*light-.09*cabinet-.153*furniture;
       vec3 hue=mix(vec3(.981,.72,.461),vec3(.606,.779,.932),smoothstep(.32,.69,segment));
-      c+=lit*power*hue*(interior*(1.-.69*blind)+.088*blind);
+      c+=lit*power*hue*(1.+.12*night)*(interior*(1.-.69*blind)+.088*blind);
       c*=.968+.075*noiseAt(q*vec2(7.,2.))-.59*seam;
       c+=vec3(.066,.048,.04)*blind*(.62+.38*sin(113.*q.y));
       c*=.768+.232*smoothstep(2.28,4.4,pos.y);
@@ -391,6 +398,23 @@ export function worldMaterial(uniforms) {
        c+=vec3(.109,.083,.034)*power;
      }
     }
+    // GGX direct specular. The existing panoramas supply indirect light.
+    if(d<94.&&(k==1||k==12||k==9||k==18||k==19||k==21||k==22||k==23)){
+      bool metal=k==1||k==12,glass=k==18||k==19;
+      float rough=metal?.31:glass?.23:k==9||k==21?.76:.47;
+      vec3 h=normalize(l+v);
+      float nv=clamp(dot(n,v),.001,1.);
+      float nh=clamp(dot(n,h),.0,1.);
+      float hv=clamp(dot(h,v),.0,1.);
+      float a2=rough*rough*rough*rough;
+      float den=nh*nh*(a2-1.)+1.;
+      float ggx=a2/(3.14159*den*den);
+      float g=(rough+1.)*(rough+1.)*.125;
+      float vis=.25/(mix(nv,1.,g)*mix(sun,1.,g));
+      vec3 f0=metal?mix(vec3(.40),pigment,.5):vec3(glass?.045:.03);
+      vec3 fresnel=f0+(1.-f0)*pow(1.-hv,5.);
+      c+=direct*min(vec3(.47),fresnel*(ggx*vis*sun))*(.38+.62*day);
+    }
    }
    if(d<94.&&k!=3&&k!=4&&k!=8){
     float shadow=d<77.?shadeAt(n):0.;
@@ -401,6 +425,6 @@ export function worldMaterial(uniforms) {
    }
    vec3 mist=period(vec3(.431,.417,.451),vec3(.732,.825,.931),vec3(.104,.144,.268));
    c=mix(c,mist,(.491+.22*day)*(1.-exp(-.0021*d)));
-   gl_FragColor=vec4(c,1.);
+   gl_FragColor=vec4(vhGrade(c,day,night),1.);
  }`});
 }

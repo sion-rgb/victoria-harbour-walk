@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {Sculpt,v,tint,HAIR,METAL,cos,sin,PI,tau} from './sculpt.js';
-import {face,lock} from './portrait.js';
+import {face,lock,hairEdges} from './portrait.js';
 import {place} from './bob.js';
 import {rng} from './kit.js';
 
@@ -210,8 +210,9 @@ export function coastalHead(parent,mat,girl){
  const tones=girl?[0x211e2b,0x272430,0x191a23,0x33303d,0x202434]:[0x54332c,0x623e2e,0x7a4a37,0x4c3028,0x6c4536];
  const shade=cap(m,girl,tones,rand);
  if(girl)bobCut(m,shade,rand);else tousled(m,shade,rand);
+ hairEdges(m,girl,shade);
  const head=m.attach(parent,mat);
- if(girl)head.scale.set(.87,.86,.855);
- else head.scale.set(.88,.866,.84);
+ if(girl)head.scale.set(.853,.853,.855);
+ else head.scale.set(.859,.859,.84);
  return {head};
 }

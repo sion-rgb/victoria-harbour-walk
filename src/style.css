@@ -432,3 +432,6 @@ body.picking :is(#extras,#captions,#stick),body:has(#captions:not([hidden])) #hi
  #captionEN,#captionZH{font-size:11px}
  #stick{width:78px}
 }
+
+#loading progress{display:block;max-width:72vw;width:242px;height:5px;margin:16px auto 22px;accent-color:var(--gold)}
+#loading.failed progress{display:none}

@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
   await p.evaluate(()=>new Promise(requestAnimationFrame));
   const a=await p.evaluate(()=>{
    const rect=t=>document.querySelector(t).getBoundingClientRect();
-   const list=['header nav:last-child','#views','#moments','#tools','#controls .transport','#location','#language','.identity','#jumps','#forward'];
+   const list=['header nav:last-child','#views','#moments','#tools','#controls .transport','#location','#language','.identity','#journeys','#forward'];
    const errors=[];for(let i=0;i<list.length;i++){
     const r=rect(list[i]);if(r.width&&(r.left<-.5||r.right>innerWidth+.5||r.bottom>innerHeight+.5))errors.push(list[i]+':'+[r.left,r.right].map(Math.round));
     for(let j=0;j<i;j++){const q=rect(list[j]);if(i===6&&j===0)continue;if(Math.min(r.bottom,q.bottom)-Math.max(r.top,q.top)>1&&Math.min(r.right,q.right)-Math.max(r.left,q.left)>1)errors.push(list[i]+' x '+list[j])}

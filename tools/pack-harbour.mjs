@@ -37,6 +37,15 @@ try{
    }
    assert(ids.size>0&&ids.size<32768&&units>0,name);
    const indices=Array.from(g.index.array,i=>remap[i]);
+   // A capped lathe can still pass watertightness. No triangle may span
+   // the opening of the clock surround or the column collar.
+   if(name==='rim5'||name==='ferrule5'){
+    const largest=name==='rim5'?.31:.095;
+    for(let j=0;j<indices.length;j++){
+     const a=6*indices[j],b=6*indices[j%3===2?j-2:j+1];
+     assert(Math.hypot(...[0,1,2].map(k=>vertices[a+k]-vertices[b+k]))<units*largest,'blocked bore in '+name);
+    }
+   }
    parts[name]=[offset,ids.size,indices.length,units];
    blocks.push(Buffer.from(new Int16Array(vertices).buffer),Buffer.from(new Int16Array(indices).buffer));
    offset+=vertices.length+indices.length;

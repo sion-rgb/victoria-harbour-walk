@@ -1,3 +1,4 @@
+import {quality} from './quality.js';
 import * as T from 'three';
 import { Batch,rng,V,compact,TAU,sin,cos } from './kit.js';
 import {place} from './bob.js';
@@ -17,6 +18,7 @@ function figure(g,x,y,z,rotation,photo,walker=false){
  // Elliptic sections follow the silhouette of each piece of clothing.
  let part=0;
  const phase=r(0,TAU);
+ const variant=Math.floor(phase*2);
  const fit=place(g,x,y,z,rotation,wide*scale,scale,scale);
  function wear(name,tone,dx=0,dy=0,dz=0){
    const at=g.data.length;
@@ -60,6 +62,26 @@ function figure(g,x,y,z,rotation,photo,walker=false){
    stick([.088*d,1.621,-.061],[.093*d,1.54,-.047],.025,.009,hair);
  }
  stick([-.02,1.511,-.142],[.02,1.51,-.142],.003,.003,0x78483f);
+ if(walker){
+   for(const d of [-1,1]){
+    // Model eyelids, irises and a small fringe on the existing head.
+    stick([.016*d,1.562,-.141],[.05*d,1.562,-.125],.0055,.0045,0xc9b8a3);
+    stick([.032*d,1.566,-.138],[.033*d,1.556,-.138],.0058,.005,0x342932);
+    const fringe=variant%3===1?.019:.003;
+    stick([d*.009,1.682,-.108],[d*.064,1.61-fringe,-.109],.031,.008,hair);
+    if(variant%4===1){
+      stick([d*.011,1.554,-.151],[d*.058,1.554,-.128],.0028,.0028,0x453c36);
+      stick([d*.058,1.554,-.128],[d*.078,1.579,-.111],.0028,.0028,0x453c36);
+    }
+   }
+   if(variant%3===0){
+    stick([0,1.355,-.137],[0,1.032,-.139],.005,.004,bag);
+    for(const d of [-1,1])stick([d*.08,1.371,-.104],[d*.023,1.318,-.139],.02,.008,shirt);
+   }else if(!pack){
+    stick([-.12,1.391,-.062],[.161,.988,-.118],.015,.017,bag);
+    piece(.136,-.113,[[.853,.057,.033],[.873,.074,.042],[.98,.072,.037],[.99,.05,.03]],bag);
+   }
+ }
  if(long)wear('waves',hair);
  if(cap){
    const hat=one([0x363436,0xae987e,0xf6ebda,0x293440]);
@@ -81,16 +103,45 @@ function figure(g,x,y,z,rotation,photo,walker=false){
    wear('shoeUpper',boot,a,0,C);wear('shoeSole',0xe2ded6,a,0,C);
    part=2*d;
    const A=[d*.18,1.347,-.008],B=[d*.225,photo?1.206:1.083,photo?-.201:.015],C1=[d*(photo?.063:.229),photo?1.415:.854,photo?-.386:-.071];
-   stick(A,B,.069,.05,shirt);
-   stick(B,C1,.048,.031,long?shirt:skin);
+   const fore=long?shirt:skin;
+   const elbow=B.map((n,i)=>n+.076*(n-A[i]));
+   stick(A,elbow,.073,.054,shirt);
+   stick(B.map((n,i)=>n-.05*(C1[i]-n)),C1,.051,.031,fore);
+   if(walker){
+    const at=t=>B.map((n,i)=>n+(C1[i]-n)*t);
+    stick(at(.82),at(.94),.039,.037,long?shirt:d===1&&variant%2===0?bag:skin);
+    if(long)stick(at(.944),C1,.029,.029,skin);
+   }
    stick(C1,[C1[0],C1[1]-.071,C1[2]-.026],.039,.031,skin);
  }
+ if(walker)return {scale,phase,skin,hair,shirt,trouser,boot,pack,bag};
  if(photo){
    const p=pt(0,1.449,-.406);
    g.box(p.x,p.y,p.z,.087*scale,.164*scale,.013,0x191a1e,0,rotation);
  }
 }
 
+// Distant geometry shares the same palette, phase, proportions and shader joints.
+function silhouette({scale,phase,skin,hair,shirt,trouser,boot,pack,bag}){
+ const g=new Batch();
+ function section(j,x,y,z,r,h,c,t){
+   const first=g.data.length;
+   g.post(x*scale,y*scale,z*scale,r*scale,h*scale,c,0,t*scale,6,true);
+   for(let i=first;i<g.data.length;i+=13){
+     g.data[i+9]=scale;g.data[i+10]=phase;g.data[i+11]=35;g.data[i+12]=j;
+   }
+ }
+ section(0,0,.79,0,.175,.61,shirt,.191);
+ section(0,0,1.39,-.039,.074,.23,skin,.103);
+ section(0,0,1.59,-.026,.115,.143,hair,.067);
+ if(pack)section(0,0,.91,.15,.122,.386,bag,.106);
+ for(const d of [-1,1]){
+   section(d,.095*d,.075,0,.069,.813,trouser,.098);
+   section(d,.095*d,.012,-.035,.102,.096,boot,.071);
+   section(2*d,.202*d,.786,-.04,.038,.565,shirt,.067);
+ }
+ return g;
+}
 // Positive offset is inland on each westbound, waterfront section.
 function side(s,offset){
  const p=point(s),d=point(s+.32).sub(point(s-.32));
@@ -136,17 +187,20 @@ const groups=[
 export function visitors(scene,material,height){
  const casts=[],people=[],walkers=[];
  const models=Array.from({length:compact?15:24},()=>{
-   const g=new Batch();figure(g,0,0,0,0,false,true);
-   return g.mesh(material,new T.Group(),'Walker');
+   const g=new Batch(),look=figure(g,0,0,0,0,false,true),holder=new T.Group();
+   // Match the length of the foot's support phase in the vertex shader.
+   const speed=1.16+.082*Math.cos(look.phase*3);
+   return {speed,near:g.mesh(material,holder,'Walker').geometry,far:silhouette(look).mesh(material,holder,'Walker').geometry};
  });
  let which=0;
  for(const [start,end,outer,inner,count] of loops){
    const path=walkLoop(start,end,outer,inner,height),length=path.getLength();
-   const route={path,start,end,length,speed:r(1.085,1.27)};
-   for(let i=0;i<count;i++){
-     const m=models[which++%models.length].clone();
-     const phase=(i+.52+r(-.38,.38))/count;
-     scene.add(m);walkers.push({m,route,phase});
+   const route={path,start,end,length};
+   const capacity=count+Math.floor(count/5);
+   for(let i=0;i<capacity;i++){
+     const {near,far,speed}=models[which++%models.length],m=new T.Mesh(far,material);m.name='Walker';
+     const phase=(i+.52+r(-.27,.27))/capacity;
+     scene.add(m);walkers.push({m,near,far,route,phase,speed,rank:(i*7%13)/13});
    }
  }
  // Reuse walking geometry and merge visitors who stop for photos into local batches.
@@ -201,9 +255,11 @@ export function visitors(scene,material,height){
    }
    for(const [at,g] of casts)g.visible=Math.abs(s-at)<(compact?120:175);
    for(const p of people)if(p.distanceToSquared(eye)<1800)shadow(p);
-   for(const {m,phase,route} of walkers){
-     const {start,end,path,length,speed}=route;
-     if(s<start-range||s>end+range){m.visible=false;continue;}
+   const visibleRange=range*(quality.energy?.73:quality.tier===2?1.17:1);
+   for(const {m,phase,route,rank,near,far,speed} of walkers){
+     if(rank>(quality.energy?.56:quality.tier===2?1:.81)){m.visible=false;continue}
+     const {start,end,path,length}=route;
+     if(s<start-visibleRange||s>end+visibleRange){m.visible=false;continue;}
      const u=(phase+t*speed/length)%1;
      path.getPointAt(u,m.position);
      // At a U-turn, give the viewer room to pass instead of clipping the lens.
@@ -225,7 +281,10 @@ export function visitors(scene,material,height){
      }
      clearAvenue(m.position);
      const d=m.position.distanceToSquared(eye);
-     m.visible=d<range*range;
+     m.visible=d<visibleRange*visibleRange;
+     const radius=(quality.energy?11:quality.tier===2?32:21)+(m.geometry===near?3:0);
+     m.geometry=d<radius*radius?near:far;
+     if(d<1024&&(start<615||start>=943&&end<1352||start>=1580))m.position.y=height(m.position,.34);
      if(!m.visible)continue;
      path.getTangentAt(u,dir);m.rotation.y=Math.atan2(-dir.x,-dir.z);
      if(d<1800)shadow(m.position);

@@ -35,6 +35,8 @@ export function promenadeLights(scene,material,uniforms){
    const g=cells.at(n,e),fit=place(g,n,y,e);
    fit('lampFoot',0x394552,STEEL);
    g.post(n,y+.201,e,.096,tall-.44,0x4d5861,STEEL,.067,9);
+   fit('service5',0x637581,STEEL,-.092,.55,0);
+   fit('ferrule5',0xa9afa7,STEEL,0,tall-.373,0);
    fit('lantern',0x445361,STEEL,0,tall);
    fit('opal',0xffefcd,LAMP,0,tall);
    if(!compact)fit('cage',0x48525b,STEEL,0,tall);

@@ -22,15 +22,21 @@ export function markBoot(active){
 export function photo(url){
  return phoneAssets?'mobile/'+url.split('/').pop().replace(/\.jpg$/,'.webp'):url;
 }
-export async function binary(url){
+export async function binary(url,signal){
  for(let attempt=0;;attempt++){
+   const ctrl=new AbortController(),cancel=()=>ctrl.abort();
+   if(signal?.aborted)cancel();
+   else signal?.addEventListener('abort',cancel,{once:true});
+   const stalled=setTimeout(cancel,24000);
    try{
-     const response=await fetch(url);
+     const response=await fetch(url,{signal:ctrl.signal});
      if(!response.ok)throw new Error(url+' HTTP '+response.status);
      return await response.arrayBuffer();
    }catch(err){
-     if(attempt)throw err;
-     await new Promise(resolve=>setTimeout(resolve,550));
+     if(attempt||signal?.aborted)throw err;
+   }finally{
+     clearTimeout(stalled);signal?.removeEventListener('abort',cancel);
    }
+   await new Promise(resolve=>setTimeout(resolve,550));
  }
 }

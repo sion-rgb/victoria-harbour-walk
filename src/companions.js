@@ -21,7 +21,7 @@ function makeWalker(parent,mat,girl,second){
  head.position.set(0,eyeLine(girl)-HIP-neckDrop,.011);
  // Local lip centres on the four meshes, measured in the face's eye frame.
  const lip=girl?v(0,second?-.0726:-.0704,.115):v(0,second?-.075:-.0755,.1107);
- return {root,size,girl,...suit,head,curls,lip,neck:head.position.clone(),mouth:v()};
+ return {root,size,girl,plants:[{},{}],...suit,head,curls,lip,neck:head.position.clone(),mouth:v()};
 }
 
 // A planted sole travels backwards at path speed. Only the returning foot is lifted.
@@ -129,7 +129,8 @@ export function companions(scene,models,uniforms,initial=1){
   const tangent=fireworks&&!actions.walking&&(!roam||hugging)?bearing-(actions.front?0:PI):roam?.heading??Math.atan2(d.x,d.z);
   const stair=roam?roam.narrow:smoothstep(abs(d.y),.13,.68);
   const change=(rate)=>jump?1:1-Math.exp(-dt*rate);
-  theta+=wrap(tangent-theta)*change(11);
+  const turnDelta=wrap(tangent-theta);
+  theta+=jump?turnDelta:clamp(turnDelta*change(10),-dt*4.9,dt*4.9);
   follow+=wrap(theta-follow)*change(5.9);
   let speed=dt>0?abs(step)/dt:0;
   if(abs(step)>.85){activity=0;phase=0;speed=0}
@@ -162,16 +163,33 @@ export function companions(scene,models,uniforms,initial=1){
    let pelvis=ground+(ANKLE+reach-.004)*size;
    for(let i=0;i<2;i++){
     const leg=legs[i],track=leg.thigh.position.x*size;
-    const sample=footstep(T.MathUtils.euclideanModulo(gait+i*.5,1),stride,activity,stair);
-    const advance=sample.advance+lerp(girl?(i?.097:-.043):(i?-.057:.114),i?-.09:-.15,turn)*(1-activity);
+    const legPhase=T.MathUtils.euclideanModulo(gait+i*.5,1);
+    const sample=footstep(legPhase,stride,activity,stair);
+    let advance=sample.advance+lerp(girl?(i?.097:-.043):(i?-.057:.114),i?-.09:-.15,turn)*(1-activity);
     const lift=sin(PI*clamp((hug-(i?.46:.2))/.4,0,1));
     sample.lift+=lift*.062;
+    // Plant on the measured world point through the support half-cycle.
+    // The sagittal IK owns reach. Release smoothly for a pivot, swing or stop.
+    const pin=actor.plants[i];
+    const planted=legPhase<.51&&activity>.52&&!hug&&!jump&&abs(turnDelta)<.48;
+    if(planted){
+     if(pin.fixed){
+      const along=(pin.x-x)*az+(pin.z-z)*ax;
+      const weight=smoothstep(activity,.52,.9)*(1-smoothstep(legPhase,.42,.51));
+      advance+=clamp(along-advance,-.068,.068)*weight;
+     }else{
+      pin.x=x+advance*az+track*ax;pin.z=z+advance*ax-track*az;
+     }
+    }
+    pin.fixed=planted;
     const fx=x+advance*az+track*ax,fz=z+advance*ax-track*az;
     const reference=roam?ground:point(s+advance+lead).y+ground-p.y;
     let y=world.level(fx,fz,reference);
     if(abs(y-reference)>.205)y=reference;
     if(girl)sample.roll+=.137*leanIn;
-    const ankle=y+.006+(ANKLE+sample.lift+.062*abs(sample.roll)+(girl?.011*leanIn:0))*size;
+    if(pin.fixed&&pin.y!==undefined&&Math.abs(y-pin.y)<.085)y=pin.y;
+    pin.y=pin.fixed?y:undefined;
+    const ankle=y+.004+(ANKLE+sample.lift+.062*abs(sample.roll)+(girl?.011*leanIn:0))*size;
     pelvis=Math.min(pelvis,ankle+Math.sqrt((reach*size)**2-advance**2)-.003);
     targets.push({ankle,advance,pitch:sample.roll});
     const alpha=1-.65*sample.lift/.22;
@@ -212,7 +230,7 @@ export function companions(scene,models,uniforms,initial=1){
     // Raise the front hem with the leading leg. Widen its arc so the rear stays clear.
     const lift=clamp(-Math.min(legs[0].thigh.rotation.x,legs[1].thigh.rotation.x)-.36,0,.61);
     pleats.rotation.set(-.034*activity-.18*lift+.087*close,.017*sin(cycle)*activity,.012*sin(cycle-.33)*activity);
-    pleats.scale.z=.79+.026*activity+.139*lift;
+    pleats.scale.z=.824+.046*activity+.158*lift;
    }
    shadows.add(x,ground,z,theta,.78,.82);
   }
@@ -255,7 +273,7 @@ export function companions(scene,models,uniforms,initial=1){
    head.rotation.set(lerp(pitch,girl?-.57:.27,leanIn),
     lerp(lerp(gaze,-.685,turn),-.199,leanIn),lerp(-side*.085*close,.42,leanIn),'YXZ');
    head.quaternion.premultiply(inverseTorso.copy(body.quaternion).invert());
-   if(curls)curls.rotation.set(.065+.674*leanIn+.04*cos(cycle*2-.9)*activity,-head.rotation.y*.76,
+   if(curls)curls.rotation.set(.072+.706*leanIn+.037*cos(cycle*2-.9)*activity,-head.rotation.y*.76,
     -(.52+.382*leanIn)*head.rotation.z+.054*sin(cycle-.5)*activity+.012*breath);
   }
   // Solve in world space so the two different necks, shoes and breathing

@@ -2,8 +2,13 @@
 // A one-metre height field avoids a separate triangle raycast per moving foot.
 export function groundSampler(models){
  const width=1420,height=890,field=new Float32Array(width*height);
- for(const {meta,group} of models){
+ const known=new Set();let version=-1;
+ function update(){
+ version=models.revision;
+ for(const {meta,group,resident} of models){
+   if(!resident||known.has(meta))continue;
    if(!meta.id.startsWith('T'))continue;
+   known.add(meta);
    for(const mesh of group.children){
      const P=mesh.geometry.attributes.position.array,index=mesh.geometry.index.array;
      for(let n=0;n<index.length;n+=3){
@@ -24,7 +29,9 @@ export function groundSampler(models){
      }
    }
  }
+ }
  return (p,tolerance=.46)=>{
+   if(version!==models.revision)update();
    const x=p.z-360,z=p.x-80,dx=x-Math.floor(x),dz=z-Math.floor(z);
    const k=Math.floor(z)*width+Math.floor(x);
    const sample=i=>Math.abs(field[i]-p.y)<tolerance?field[i]:p.y;

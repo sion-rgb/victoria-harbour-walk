@@ -2,10 +2,10 @@
 <html lang="zh-HK">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=yes">
 <meta name="theme-color" content="#17223f">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20rx%3D%227%22%20fill%3D%22%2317223f%22%2F%3E%3Cpath%20fill%3D%22%23ffdfa2%22%20d%3D%22M15%203q5%206%206%2015H12ZM10%208%205%2018h5Zm12%202%201%208h5ZM3%2020q13%202%2026%200l-4%205H7Z%22%2F%3E%3Cpath%20d%3D%22M6%2028q5-2%2010%200t10%200%22%20fill%3D%22none%22%20stroke%3D%22%23ffdfa2%22%20stroke-width%3D%221.4%22%2F%3E%3C%2Fsvg%3E">
-<title>維港漫步 · 天星碼頭與尖東海旁 V4.6</title>
+<title>維港漫步 · 天星碼頭與尖東海旁 V5</title>
 <style>/*style*/</style>
 </head>
 <body>
@@ -104,7 +104,7 @@
   <nav id="extras" class="glass" aria-label="漫步與導賞">
    <button id="free" aria-pressed="false" aria-keyshortcuts="G"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14" cy="4" r="2"/><path d="m7 22 4-7-1-6-4 2-1 4m5-6 3-2 3 5 4 1m-7-6-1 7 5 3 1 5"/></svg><span id="freeText">自由行走</span></button>
    <i class="view-divider"></i>
-   <button id="voice" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-4a9 9 0 0118 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></svg>英文導賞</button>
+   <button id="voice" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-4a9 9 0 0118 0v4"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></svg><span id="voiceText">英文導賞</span></button>
    <button id="cc" aria-pressed="false"><b>CC</b></button>
    <button id="repeat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></svg></button>
   </nav>
@@ -146,7 +146,7 @@
  <dl>
  <div><dt>自由行走</dt><dd class="desktop">按 G，WASD 移動，拖曳轉向</dd><dd class="mobile">拖動左下搖桿移動，滑動畫面轉向</dd></div>
  <div><dt>返回導覽</dt><dd>再按自由行走鍵。選站亦可直接回到導覽線。</dd></div>
- <div><dt>英文導賞</dt><dd>按耳機收聽沿途介紹，CC 可獨立開關中英字幕。按重播再聽本站。</dd></div>
+ <div><dt>語音導賞</dt><dd>按地圖選粵語或英文及字幕語言。按耳機收聽，CC 開關字幕，回轉箭嘴重播。</dd></div>
  <div><dt>前後步行</dt><dd class="desktop">W / S　或　↑ / ↓</dd><dd class="mobile">按住上下箭嘴</dd></div>
  <div><dt>切換視角</dt><dd class="desktop">V　或　左上角視角鍵</dd><dd class="mobile">輕觸左上角視角鍵</dd></div>
  <div><dt>換情侶</dt><dd class="desktop">C　或　左上角「換情侶」</dd><dd class="mobile">輕觸「換情侶」</dd></div>
@@ -171,7 +171,7 @@
  <p>夜晚　<a href="https://commons.wikimedia.org/wiki/File:Night_view_of_HongKong.jpg" target="_blank" rel="noopener">Night view of HongKong</a><br>Abdul Baqi · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></p><p>材質來自 Poly Haven，採用 CC0 授權。<br><a href="https://polyhaven.com/a/concrete_pavement_02" target="_blank" rel="noopener">Concrete Pavement 02</a> · <a href="https://polyhaven.com/a/concrete_floor_01" target="_blank" rel="noopener">Concrete Floor 01</a> · <a href="https://polyhaven.com/a/wood_table_001" target="_blank" rel="noopener">Wood Table 001</a> · <a href="https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky" target="_blank" rel="noopener">Kloofendal 48d Partly Cloudy Pure Sky</a></p></details>
 </dialog>
 <aside id="source">三維地圖 © 香港特別行政區政府地政總署 · 空間數據共享平台</aside>
-<div id="loading"><div><span>維港漫步</span><small>正在準備海濱景色</small><button id="retry" hidden>重試</button></div></div>
+<div id="loading"><div><span>維港漫步</span><small role="status">正在準備海濱景色</small><progress max="100" value="1"></progress><button id="retry" hidden>重試</button></div></div>
 <!-- geodata -->
 <script>/*app*/</script>
 </body></html>

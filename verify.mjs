@@ -35,8 +35,10 @@ async function desktop(){
  console.log('PASS auto, pause, W S, pointer and guided return');
  await p.locator('#sound').click();await pause(150);assert.equal(await p.locator('#sound').getAttribute('aria-pressed'),'true');
  await p.locator('#sound').click();assert.equal(await p.locator('#sound').getAttribute('aria-pressed'),'false');
+ await p.locator('#openMap').click();
  await p.locator('#full').click();await p.waitForFunction(()=>!!document.fullscreenElement);
  await p.locator('#full').click();await p.waitForFunction(()=>!document.fullscreenElement);
+ await p.locator('#book [data-close]').click();
  await p.locator('#helpButton').click();assert(await p.locator('#help').isVisible());await p.keyboard.press('Escape');assert(!await p.locator('#help').isVisible());
  console.log('PASS audio, fullscreen and help');
  await p.locator('[data-mode="2"]').click();await pause(1200);await snap('lighting');
@@ -45,6 +47,7 @@ async function desktop(){
  const bar=await p.locator('#seek').boundingBox();await p.mouse.click(bar.x+bar.width*.5,bar.y+bar.height*.5);assert(Math.abs((await pos())-.5*total)<.035*total);
  console.log('PASS day, dusk, night and range');
  for(let i of [0,5,7,8,11,13]){
+   await p.locator('#openMap').click();
    await p.locator('[data-place="'+i+'"]').click();
    assert.equal(await p.locator('#stops button').nth(i).getAttribute('aria-current'),'true');
    assert((await p.locator('#street').getAttribute('href')).includes('map_action=pano'));
@@ -86,4 +89,3 @@ async function mobile(){
 try{if(process.argv[3]!=='mobile')await desktop();if(process.argv[3]!=='desktop')await mobile();
  assert.deepEqual(errors,[]);assert.deepEqual(web,[]);console.log('PASS file, 0 errors, 0 external requests');
 }finally{if(errors.length)console.log(errors);await browser.close()}
-

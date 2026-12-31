@@ -1,0 +1,96 @@
+
+.solo #couple,.solo #views .view-divider,.solo #moments>:not(#fireworks){display:none}
+#world{touch-action:pinch-zoom}
+#openMap{background:#142942bb;border-color:#ffdf9dc2;color:var(--gold)}
+#journeys,.bookStarts,.pick{display:flex;gap:3px;padding:4px;border-radius:32px;background-color:#111f36a8;align-items:center}
+#journeys button,.bookStarts button,.pick button{font-weight:600;white-space:nowrap;font-size:14px;min-height:36px;padding:5px 13px;border-radius:25px}
+#journeys button:hover,#book button:hover,#exposure button:hover{background-color:#ffffff20}
+#journeys [data-east]{color:var(--gold);box-shadow:inset 0 0 0 1px #ffdc9861}
+:is(#journeys,#book) button[aria-pressed=true]{background:var(--gold);color:#132136}
+#book{width:min(870px,96vw);max-height:94dvh;overflow:auto;overscroll-behavior:contain;background:#101f34f7;padding:0 23px 20px;box-shadow:0 16px 70px #07132666;font-size:15px}
+#book::backdrop{background:#030a1f79}
+#book .bookTop,.bookRow,#book #jumps,#exposure>div,#exposure label{display:flex;align-items:center;gap:7px}
+#book .bookTop{position:sticky;top:0;z-index:3;padding:13px 0;background:#102035;justify-content:space-between}
+#book .bookTop b{font:600 23px var(--serif)}
+#visited,#spotID{color:var(--gold);font-variant-numeric:tabular-nums}
+#book [data-close]{width:42px;height:42px;font-size:26px;border-radius:50%}
+.bookStarts,.pick{background:#24344b}
+.bookStarts button,.pick button{flex:1;min-height:40px}
+.pick button:disabled{opacity:.44;cursor:default}
+.bookGrid{display:grid;grid-template-columns:1.24fr 1fr;gap:25px;margin:18px auto}
+#book .bookRow{gap:6px;flex-wrap:wrap}
+#book .bookRow strong{margin-right:auto}
+#book .bookRow button,#exposure :is(button,select){background:#ffffff11;border:1px solid #ffffff38;min-height:40px;padding:6px 11px;font-size:14px;border-radius:16px;gap:7px;white-space:nowrap}
+#book #full{width:42px}
+#book #jumps{background:transparent;flex-wrap:wrap;justify-content:center}
+#book #jumps button{font-size:14px}
+#book .pick{margin:8px 0 13px;gap:2px}
+#book section p{font-size:15px;line-height:1.6;color:#e2e9f6}
+#book section .sim,#book section #adaptive{font-size:13px;color:#b0c9d6;margin:7px 0 14px}
+#book section #sim{margin-top:16px}
+#book section #question{margin:8px auto 16px;color:#8fe2d7}
+#book #shareText{font:14px monospace;width:100%;user-select:all;background:#132139;padding:9px}
+#copyStatus{color:#90e6da}
+#mini{width:100%;height:auto;border-radius:15px;background:#153447;margin-bottom:14px}
+#mini text{fill:#bdd1df;stroke:none;text-anchor:middle;font:12px system-ui;pointer-events:none}
+#mini g{fill:#14283d;stroke:#dfedf1;stroke-width:1.2;cursor:pointer}
+#mini g.done{fill:#117f76}
+#mini g.here,#mini g:focus-visible,#mini g:hover{fill:var(--gold);stroke:var(--gold)}
+#mini g text{fill:white;stroke:none;font:bold 14px system-ui}
+#mini g.here text,#mini g:focus-visible text,#mini g:hover text{fill:#17243b}
+#you{pointer-events:none}
+#book h2{font-size:22px;margin:6px auto}
+#book #spotID{font:600 13px system-ui;letter-spacing:1px}
+#book .bookRow [data-play],#exposure #shutter{color:#132235;background:#ffdea4;font-weight:700}
+.photograph :is(header,main,#moments,#views,#captions,#source,.touchstep,#vignette,#stick,#harbourCam){display:none!important}
+#mask5,#exposure{position:fixed;left:50%;transform:translateX(-50%);z-index:2}
+#mask5{top:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 120vmax #030a14cd;outline:1px solid #fff6;pointer-events:none}
+#exposure{bottom:calc(14px + env(safe-area-inset-bottom));background:#12233af0;border-radius:22px;padding:10px 14px;display:grid;gap:6px;max-width:98vw;box-shadow:0 5px 20px #030b1b3d}
+#exposure>div{justify-content:center;flex-wrap:wrap}
+#exposure label{font-size:14px;min-height:36px}
+#exposure output{min-width:32px;color:var(--gold);font-variant-numeric:tabular-nums}
+#exposure select{color:inherit;cursor:pointer}
+#exposure select option{background:#142c45}
+#exposure input{appearance:auto;width:clamp(62px,18vw,139px);accent-color:var(--gold)}
+#snapState{text-align:center}#snapState:empty{display:none}
+#captions{z-index:1}
+#loading{z-index:9}
+@media(max-width:1300px){#street{padding:10px;font-size:0;gap:0}#tools{gap:7px}}
+@media(max-width:1280px){#journeys button{padding:5px 9px;font-size:13px}#cameraEntry{height:39px;width:39px}}
+@media(max-width:1300px){:lang(en) #journeys button{font-size:12px;padding:5px 7px}}
+@media(max-width:1179px){#journeys{display:none}}
+@media(max-width:860px),(max-height:550px){#street{display:none}#tools{gap:4px}}
+@media(max-width:730px){
+ #book{width:97vw;padding:0 13px 14px;border-radius:19px}
+ .bookGrid{grid-template-columns:1fr;gap:10px}
+ #book .bookStarts button,#book .pick button{padding:5px 8px;font-size:14px;white-space:normal}
+ #book .bookTop b{font-size:19px}
+ #book .bookTop{padding:5px 0}
+ #book .bookStarts{gap:1px;border-radius:18px}
+ #book section p{font-size:16px}
+ #exposure{width:97vw;padding:7px}
+ #exposure :is(button,select){padding:5px 7px;min-height:40px;font-size:13px}
+ #exposure>div{gap:4px}
+ #exposure label{gap:3px}
+ #openMap,#cameraEntry{width:38px;height:38px;flex:none}
+ #extras button{min-height:36px}
+ #book .pick button,#book .bookStarts button{min-height:44px}
+ #mini text{font-size:14px}#mini g text{font-size:16px}
+ #extras #cc,#extras #repeat{min-width:36px}
+ #captionZH,#captionEN{font-size:13px}
+}
+@media(max-width:375px){
+ .identity .junk{display:none}
+ #openMap,#cameraEntry{width:34px;height:34px}
+ #extras button{font-size:11.5px;padding:0 6px}
+ #book .bookStarts button,#book .pick button{padding:4px;font-size:13px}
+ #location .place{font-size:16px}
+ #tools{gap:3px}
+}
+@media(max-height:550px){
+ #exposure{bottom:5px;padding:4px 10px;gap:2px}
+ #extras button{min-height:30px}
+ #exposure{width:94vw}
+ #exposure label{min-height:29px}
+ #exposure input{width:clamp(70px,12vw,114px)}
+}

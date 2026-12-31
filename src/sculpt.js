@@ -1,3 +1,4 @@
+import {response} from './finish.js';
 import * as T from 'three';
 import {expressionMap} from './expressions.js';
 import {streetShader} from './lamps.js';
@@ -100,7 +101,7 @@ export function wardrobe(uniforms,customAtlas=null){
     pattern=detail;color=tone;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
-  fragmentShader:`
+  fragmentShader:response+`
    uniform float day,night,clock,embrace,kiss;
    uniform vec3 shellLight;
    uniform mat4 sunMatrix;
@@ -192,6 +193,10 @@ export function wardrobe(uniforms,customAtlas=null){
     if(kind==6){
      // Vertex colours encode facial exposure, atlas column and soft edge.
      vec3 face=expression(vec2(a,b),color.g);
+     float blush=spot(vec2(abs(a)-37.,b-18.),vec2(18.,10.));
+     face=mix(face,vec3(1.,.575,.486),blush*(.067-.032*color.g));
+     float noseGlow=spot(vec2(a+.8,b-27.),vec2(3.3,2.6));
+     face+=vec3(.048,.038,.03)*noseGlow;
      if(kiss>0.){
       // Soften the open smile into a small closed lip line.
       vec2 p=vec2(a,b-${customAtlas?'51.8':'50.5'});
@@ -254,7 +259,7 @@ export function wardrobe(uniforms,customAtlas=null){
     if(kind==2){
      // Fine variation across a lock and a soft, broken satin highlight.
      float streak=sin(31.416*a+1.9*sin(b*5.))+sin(50.265*a-2.3*b);
-     float gloss=exp(-pow(abs(N.y-.39+.045*streak)*4.7,2.));
+     float gloss=exp(-pow(abs(N.y-.34+.026*streak+.13*V.y)*5.1,2.));
      float filament=.5+.5*cos(125.664*a+2.*sin(6.*b)+streak);
      float weave=1.-smoothstep(.004,.027,fwidth(a));
      outColor*=.95+.056*streak+weave*.18*(filament-.5);
@@ -264,13 +269,19 @@ export function wardrobe(uniforms,customAtlas=null){
      float edge=smoothstep(.13,.95,rim)*(.29+.71*max(N.y,0.));
      outColor+=edge*mix(vec3(.36,.214,.135),vec3(.15,.192,.271),night);
     }
+    if(kind==9||kind==5||kind==4){
+     float detail=1.-smoothstep(.004,.039,fwidth(a));
+     float threads=sin(268.*a+3.*sin(38.*b))*cos(173.*b);
+     float fibre=pow(1.-abs(dot(N,V)),4.);
+     outColor*=1.+.029*threads*detail;
+     outColor+=vec3(.069,.064,.057)*fibre*(.36+.64*shine);
+    }
     if(kind==3)outColor+=.44*pow(spec,18.)+.095*rim;
     if(kind==5||kind==9)outColor+=vec3(.047,.042,.038)*rim;
     if(kind==7)outColor+=vec3(.065,.066,.086)*pow(spec,6.);
     outColor+=rim*mix(vec3(.17,.134,.112),vec3(.137,.174,.283),night)*(.55+.41*N.y)*(kind==8?.45:kind==6?.08:1.);
     outColor+=shellLight*(.29+.74*rim+.29*max(0.,N.y));
-    outColor-=max(vec3(0.),outColor-.895)*.42;
-    gl_FragColor=vec4(outColor,1.);
+    gl_FragColor=vec4(vhGrade(outColor,day,night),1.);
    }`
  });
 }

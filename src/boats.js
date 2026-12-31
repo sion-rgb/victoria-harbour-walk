@@ -1,3 +1,4 @@
+import {quality} from './quality.js';
 import * as T from 'three';
 import {place} from './bob.js';
 import { V,compact,rng,TAU,sin,cos,abs,tint,Batch,Lights,NEON,WOOD,SAIL,STEEL,PAINT } from './kit.js';
@@ -154,7 +155,9 @@ function vessel(material,uniforms,isJunk,far){
        g.box(side*4.825,5.91,z+.218,.058,.958,.04,0x5e5952,STEEL);
        if((j+10)%5===0)g.box(side*4.79,5.98,z,.091,.872,.423,0x766b55,WOOD);
      }
-     for(let z of [-12,-4.5,4.5,12]){
+     for(const z of [-12,-4.5,4.5,12]){
+       fit('channel5',0x35443e,STEEL,side*4.863,4.42,z,.96,.8,1.12);
+       g.pole(V(side*4.892,3.01,z),V(side*4.892,4.32,z),.03,cream,STEEL,.028,6);
        fit('lifeRing',0xd34e2a,PAINT,side*5.13,4.92,z);
        fit('bands',0xffedcd,PAINT,side*5.13,4.92,z);
        g.box(side*4.83,6.09,z,.116,1.02,.19,0xc8c7bc,PAINT);
@@ -222,7 +225,7 @@ export function traffic(parent,mat,uniforms,water){
     if(i<4)water.shore[i].set(x,z,(i%2===0?19:38)*sc,i<2?1:-1);
    });
    for(const {group,near,far,range} of fleet){
-     const threshold=(range+(near.visible?12:0))*group.scale.x;
+     const threshold=(quality.energy?.68:quality.tier===2?1.18:1)*(range+(near.visible?12:0))*group.scale.x;
      near.visible=group.position.distanceToSquared(eye)<threshold*threshold;
      far.visible=!near.visible;
    }

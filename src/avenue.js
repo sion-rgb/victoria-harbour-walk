@@ -30,6 +30,16 @@ export function planting(g,p,scale,burst=false){
    const b=burst?(j%5===1?0xaa653c:0x8b973e):0x7c9136;
    let color=tint(j%3?a:b,rand(.6,1.19)),q=p.clone().addScaledVector(tip,.45);
    g.face([p.clone().sub(w),p.clone().add(w),q.clone().add(w).add(tip),q.clone().sub(w).add(tip)],color,LEAF);
+   // Give the longer leaves a folded spine and tapered tip, inside the planter.
+   if(j%3===0){
+    const mid=p.clone().addScaledVector(tip,.73),end=p.clone().addScaledVector(tip,1.18);
+    mid.y+=.09*scale;end.y-=.13*scale;
+    for(const d of [-1,1]){
+      const edge=mid.clone().addScaledVector(w,d*.23);edge.y-=.034*scale;
+      g.face([p,mid,edge],tint(color,d>0?1.085:.74),leaf);
+      g.face([edge,mid,end],tint(color,d>0?1.17:.82),leaf);
+    }
+   }
    if(burst){
      let v=w.clone().multiplyScalar(.161);
      let C=p.clone().add(tip),D=p.clone().addScaledVector(tip,1.45);
@@ -74,6 +84,11 @@ function seatRibbon(g,s,L=12){
   }
   const v=bands.map(([w,h])=>at(s-z,1.38+.28*sin(4.5*t)+w*f,h));
   if(last){
+   if(i%4===0){
+    const top=last[3].clone().lerp(last[4],.5);top.y+=.002;
+    // A narrow joint across, not along, each section of the bench.
+    place(g,top.x,top.y,top.z,a+Math.PI/2)('trim5',0x796856,satin,0,-.004,0,.34,.36,last[3].distanceTo(last[4])*.985);
+   }
    g.face([last[0],v[0],v.at(-1),last.at(-1)],0x716964,rock);
    for(let j=0;j<bands.length-1;j++){
      let mat=j===3?slats:rock;
@@ -115,6 +130,7 @@ function rail(g,s,outer){
    let Q=(h,x,z)=>p(q+z,h,x);
    let section=(h,x)=>[Q(h,x-.049,-.043),Q(h,x+.048,-.043),Q(h,x+.048,.051),Q(h,x-.049,.051)];
    g.loft(section(.31,.008),section(1.059,-.254),0xb0a69c,silver,true);
+   if(q===s)g.pole(Q(1.057,-.251,-.019),Q(1.057,-.251,.019),.074,0x675d57,satin,.074,8);
    g.loft(section(.045,.117),section(.341,.117),0x918778,silver,true);
  }
  if(outer&&s%4===0){

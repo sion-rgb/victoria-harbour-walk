@@ -7,16 +7,19 @@ export function walkSurface(scene,models){
  const candidates=[],centre=v(0,0,-5000),ray=new T.Ray(),hit=v();
  const collect=mesh=>{
   const g=mesh.geometry;
+  g.userData.tread=mesh.name==='Stone stair treads';
   if(!g.boundingBox)g.computeBoundingBox();
   candidates.push(g);
  };
- for(const {group,meta} of models)if(/^[BITG]/.test(meta.id))group.children.forEach(collect);
  scene.traverse(o=>{
-  if(o.isMesh&&/^(Avenue |Promenade |Cultural centre plaza|East promenade|Arcade)/.test(o.name))collect(o);
+  if(o.isMesh&&/^(Stone stair treads|Avenue |Promenade |Cultural centre plaza|East promenade|Arcade)/.test(o.name))collect(o);
  });
- const deck=[],walls=[];
+ const fixed=candidates.length,deck=[],walls=[];
+ let revision=-1;
  function prepare(p){
-  if(centre.distanceToSquared(p)<36)return;
+  if(centre.distanceToSquared(p)<36&&revision===models.revision)return;
+  revision=models.revision;candidates.length=fixed;
+  for(const m of models)if(m.resident&&m.box.distanceToPoint(p)<30)m.group.children.forEach(collect);
   centre.copy(p);deck.length=walls.length=0;
   const x0=p.x-12,x1=p.x+12,z0=p.z-12,z1=p.z+12,y0=p.y-5,y1=p.y+8;
   const a=v(),b=v(),c=v(),u=v(),w=v(),normal=v();
@@ -31,7 +34,7 @@ export function walkSurface(scene,models){
        Math.max(a.y,b.y,c.y)<y0||Math.min(a.y,b.y,c.y)>y1)continue;
     u.subVectors(b,a);w.subVectors(c,a);normal.crossVectors(u,w);
     if(normal.lengthSq()<.0000001)continue;
-    const tri={a:a.clone(),b:b.clone(),c:c.clone()};
+    const tri={a:a.clone(),b:b.clone(),c:c.clone(),tread:g.userData.tread};
     walls.push(tri);
     if(abs(normal.normalize().y)>.76)deck.push(tri);
    }
@@ -41,9 +44,9 @@ export function walkSurface(scene,models){
  function level(x,z,y){
   let result=y,gap=.48;
   ray.origin.set(x,y+.55,z);ray.direction.copy(down);
-  for(const {a,b,c} of deck){
+  for(const {a,b,c,tread} of deck){
    if(!ray.intersectTriangle(a,b,c,false,hit))continue;
-   const e=abs(hit.y-y-.018);
+   const e=abs(hit.y-y-.018)-(tread&&hit.y-y<.23?.205:0);
    if(e<gap){gap=e;result=hit.y}
   }
   return result;

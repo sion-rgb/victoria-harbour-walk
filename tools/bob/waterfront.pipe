@@ -1,0 +1,20 @@
+# V5. Cross sections in metres, local -X is the public side of a bay.
+def rail5(profile) = extrude2d(profile,-.5,.5) | rot(90,0,0)
+# Folded marine window gasket, dark reveal and return flange.
+seal5 = rail5([(.018,.027),(-.033,.027),(-.057,.011),(-.057,-.019),(-.042,-.027),(.018,-.027)])
+# Slotted sill at the base of a vent.
+lips5 = join([box(.091,.93,.026,at=(-.035,0,i*.079)) for i in [-1,0,1]])
+# Corrosion resistant channel, with an inset drainage slot.
+channel5 = rail5([(.023,.051),(-.049,.051),(-.059,.029),(-.021,.029),(-.021,-.029),(-.062,-.029),(-.062,-.051),(.023,-.051)])
+# Centre pull for a glass door with two feet.
+handle5 = join(cyl(.016,.48,segs=8,at=(-.065,0,0)),[box(.067,.026,.026,at=(-.032,0,i*.202)) for i in [-1,1]])
+# Profiled stair edge with a return below the tread.
+nosing5 = rail5([(.024,-.018),(.024,.007),(-.034,.007),(-.046,.001),(-.046,-.036),(-.031,-.036),(-.031,-.018)])
+# Circular canopy washers and collars. Bob Z-up, packed glTF Y-up.
+ferrule5 = revolve([(.055,-.029),(.078,-.029),(.084,-.021),(.084,.018),(.077,.029),(.055,.029),(.055,-.029)],segs=10) | smooth()
+# Chamfered cap over the end grain of the bench.
+trim5 = rail5([(.018,.018),(-.017,.018),(-.024,.011),(-.024,-.012),(-.016,-.018),(.018,-.018)])
+# Lamp service door, backs onto the shaft.
+service5 = extrude2d([(-.012,-.05),(.003,-.05),(.014,-.031),(.014,.031),(.003,.05),(-.012,.05)],-.104,.104)
+# Compression bead of the tower's stone clock surround.
+rim5 = revolve([(1.71,-.018),(1.741,-.018),(1.757,-.009),(1.757,.012),(1.723,.024),(1.71,.012),(1.71,-.018)],segs=48) | rot(0,90,0) | smooth()
